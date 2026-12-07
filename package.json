@@ -1,0 +1,13 @@
+{
+  "name": "applied-ai-engineer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Estudos da Pós-Graduação em Engenharia de Software em IA Aplicada",
+  "workspaces": [
+    "packages/*",
+    "disciplinas/02-apis-de-ia-generativa-e-prompt-engineering"
+  ],
+  "scripts": {
+    "test": "npm test --workspaces --if-present"
+  }
+}

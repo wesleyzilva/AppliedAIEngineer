@@ -2,41 +2,31 @@
 
 - **Professor:** Erick Wendel
 - **Período:** 22/11/2026 a 16/12/2026
-- **Progresso na plataforma:** 11,3% (ao iniciar esta reorganização)
-- **Stack das práticas:** Node.js 22 (ESM), LangChain, LangGraph, OpenRouter, Zod, Fastify
+- **Stack das práticas:** Node.js 22 (ESM), OpenRouter, LangChain, LangGraph
 
 ## O que a disciplina ensina
-Como construir aplicações sobre LLMs por API: chamar modelos pelo OpenRouter, organizar o fluxo da conversa como um grafo (LangGraph), obrigar o modelo a responder em JSON validado, dar memória ao chatbot, proteger a aplicação contra *prompt injection*, consultar um grafo de conhecimento com Cypher e monitorar tudo em produção.
+Como construir aplicações sobre LLMs por API: chamar modelos pelo OpenRouter e organizar o fluxo da aplicação como um grafo com LangChain e LangGraph. As práticas são básicas de propósito, com código comentado passo a passo.
 
-## Módulos e práticas
+## Práticas
 
-| Módulo | Tema | Práticas | Status |
-|---|---|---|---|
-| [01](src/modulo-01-openrouter) | OpenRouter: mercado, oportunidades e uso na prática | 2 | Em estudo |
-| [02](src/modulo-02-langgraph) | LangGraph: estados, fluxos, Studio e Web API | 3 | A estudar |
-| [03](src/modulo-03-intencao-e-json) | Intenção do usuário e JSON estruturado | 3 | A estudar |
-| [04](src/modulo-04-memoria) | Recomendador, preferências e memória | 4 | A estudar |
-| [05](src/modulo-05-seguranca) | Prompt templates, prompt injection e safeguards | 3 | A estudar |
-| [06](src/modulo-06-graphrag-cypher) | GraphRAG com Cypher (Neo4j) | 1 | A estudar |
-| [07](src/modulo-07-multimodal-e-observabilidade) | Multimodal e monitoramento | 2 | A estudar |
+| Módulo | Prática | O que ensina |
+|---|---|---|
+| [01 · OpenRouter](src/modulo-01-openrouter) | [`pratica-01-chamada-rest`](src/modulo-01-openrouter/pratica-01-chamada-rest) | Primeira chamada a um modelo, papéis das mensagens e tokens |
+| [02 · LangGraph](src/modulo-02-langgraph) | [`pratica-01-primeiro-grafo`](src/modulo-02-langgraph/pratica-01-primeiro-grafo) | Estado, nós, arestas e aresta condicional |
 
-> Atualize a coluna *Status* conforme avança nas videoaulas.
+Os módulos 03 a 07 da plataforma ainda não têm prática aqui. Quando chegar neles, crie as pastas seguindo o mesmo padrão e reaproveite o pacote [`openrouter-core`](../../packages/openrouter-core).
 
 ## Como rodar
+Na raiz do repositório: `npm install`. Depois, nesta pasta:
+
 ```bash
-npm install
-cp .env.example .env      # opcional: OPENROUTER_API_KEY=sk-or-...
-npm test                  # 38 testes, todos offline
-npm run m03:p01           # uma prática específica
+cp .env.example .env     # opcional
+npm run m01:p01
+npm run m02:p01
+npm test
 ```
 
-Sem chave, `criarModelo()` (em `src/compartilhado/modelo.js`) devolve um modelo simulado. Com chave, chama o modelo real. Nenhuma prática precisa mudar.
-
-## Ideias que atravessam os módulos
-1. **Injeção de dependência.** O modelo entra por parâmetro, então os testes usam um modelo falso.
-2. **Nunca confie na saída do LLM.** `chamarJSON()` valida com Zod e tenta de novo.
-3. **O LLM decide, o código executa.** Ações com efeito (cancelar, consultar o banco) passam por código determinístico com validação.
-4. **Falhe com elegância.** Fallback, limite de tentativas e recusas educadas.
-
-## Limitações conhecidas
-Os títulos das videoaulas aparecem truncados na plataforma, então os temas dos módulos 03 a 07 foram inferidos a partir deles. Ajuste as práticas quando assistir às aulas.
+## Ideias para levar adiante
+1. **Injeção de dependência:** o modelo entra por parâmetro, então os testes usam um modelo falso.
+2. **Uma camada só para o provedor:** trocar de modelo ou provedor é mexer em `openrouter-core`.
+3. **Falhe com elegância:** valide a entrada antes de gastar tokens.

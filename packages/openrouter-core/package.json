@@ -1,0 +1,14 @@
+{
+  "name": "@applied-ai/openrouter-core",
+  "version": "1.0.0",
+  "description": "Camada reutilizável de acesso ao OpenRouter: configuração, cliente REST e modelo LangChain.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": { ".": "./src/index.js" },
+  "scripts": { "test": "node --test \"src/**/*.test.js\"" },
+  "dependencies": {
+    "@langchain/core": "^0.3.0",
+    "@langchain/openai": "^0.3.0",
+    "dotenv": "^16.4.0"
+  }
+}

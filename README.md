@@ -29,39 +29,46 @@ A regra é simples: **uma pasta por disciplina, uma subpasta por módulo, e uma 
 
 ```text
 AppliedAIEngineer/
+├── package.json                        ← workspace npm (um npm install para tudo)
+├── packages/
+│   └── openrouter-core/                ← camada reutilizável: config, cliente REST, modelo LangChain
 ├── disciplinas/
 │   ├── _modelo/                        ← copie para começar uma disciplina nova
 │   ├── 00-ambientacao/
-│   ├── 01-fundamentos-de-ia-e-llms/
-│   │   ├── pratica-01-rede-neural-tfjs/
-│   │   ├── pratica-02-recomendacao-rh/
-│   │   └── pratica-03-bomberman-visao-computacional/
+│   ├── 01-fundamentos-de-ia-e-llms/    ← práticas antigas (cada uma com seu package.json)
 │   └── 02-apis-de-ia-generativa-e-prompt-engineering/
-│       ├── README.md                   ← ementa, módulos, progresso
-│       ├── package.json, .env.example
+│       ├── README.md
+│       ├── .env.example
 │       └── src/
-│           ├── compartilhado/          ← código reutilizado pelas práticas
-│           └── modulo-NN-tema/
-│               ├── README.md           ← conceitos do módulo + mapa das videoaulas
-│               └── pratica-NN-nome/
-│                   ├── index.js        ← código comentado e didático
-│                   └── teste.test.js   ← teste que roda sem chave de API
+│           ├── modulo-01-openrouter/pratica-01-chamada-rest/
+│           └── modulo-02-langgraph/pratica-01-primeiro-grafo/
 ├── projetos-pessoais/
 │   └── ia-local-tpm/                   ← IA local com RAG (antigo module09)
 └── docs/                               ← roadmap, arquitetura, changelog
 ```
 
-## Como rodar (disciplina 02)
+## Arquitetura reaproveitável
+
+Tudo que fala com o OpenRouter vive em [`packages/openrouter-core`](packages/openrouter-core) e é usado por todas as práticas e projetos:
+
+- `config.js`: endereço, chave e modelo padrão.
+- `cliente.js`: chamada REST pura, para entender o que acontece por baixo.
+- `langchain.js`: `criarModelo()`, o modelo LangChain pronto, com modo simulado sem chave.
+
+Para usar numa disciplina nova: adicione a pasta em `workspaces` no `package.json` da raiz, declare `"@applied-ai/openrouter-core": "*"` nas dependências dela e importe `{ criarModelo, chatCompletion }`.
+
+## Como rodar
 
 ```bash
+npm install                      # na raiz, uma vez
+npm test                         # testes de tudo, offline
 cd disciplinas/02-apis-de-ia-generativa-e-prompt-engineering
-npm install
-cp .env.example .env     # opcional: coloque sua OPENROUTER_API_KEY
-npm test                 # testes offline
-npm run m03:p01          # roda uma prática (ex.: módulo 03, prática 01)
+cp .env.example .env             # opcional: coloque sua OPENROUTER_API_KEY
+npm run m01:p01                  # módulo 01, prática 01
+npm run m02:p01                  # módulo 02, prática 01
 ```
 
-Sem chave de API, as práticas usam um **modelo simulado**: dá para estudar o fluxo sem gastar créditos. Com a chave, as mesmas práticas passam a chamar modelos reais pelo OpenRouter.
+Sem chave de API, o modelo é simulado: dá para estudar o fluxo sem gastar créditos. Com a chave, as mesmas práticas chamam modelos reais.
 
 ## Convenções
 

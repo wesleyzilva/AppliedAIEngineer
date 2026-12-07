@@ -1,54 +1,47 @@
 /**
- * Módulo 01 · Prática 01 — Chamada REST ao OpenRouter (sem bibliotecas)
- * ------------------------------------------------------------------
- * Objetivo: entender o que existe "por baixo" de qualquer SDK.
- * Uma chamada a um LLM é só um POST HTTP com um JSON.
+ * MÓDULO 01 · PRÁTICA 01 — Sua primeira chamada ao OpenRouter
+ * =====================================================================
+ * O QUE É O OPENROUTER?
+ *   Um "porteiro" único para vários modelos de IA (OpenAI, Google, Meta...).
+ *   Você manda UMA requisição HTTP e escolhe o modelo pelo nome.
  *
- * Conceitos: endpoint /chat/completions, array de `messages`,
- * papéis (system | user | assistant), temperatura, uso de tokens.
+ * O QUE VOCÊ VAI APRENDER
+ *   1. Uma chamada a um LLM é só um POST com um JSON.
+ *   2. O JSON tem uma lista de `messages` com PAPÉIS: system, user, assistant.
+ *   3. A resposta traz o texto e os TOKENS gastos (o que define o custo).
  *
- * Rodar:  npm run m01:p01   (precisa de OPENROUTER_API_KEY; ver .env.example)
+ * ARQUITETURA REAPROVEITÁVEL
+ *   O código que fala com o OpenRouter NÃO está aqui: está no pacote
+ *   compartilhado  packages/openrouter-core  (leia o arquivo cliente.js,
+ *   que explica cada passo da chamada). Esta prática só USA o pacote —
+ *   e as próximas também usarão.
+ *
+ * COMO RODAR
+ *   1) cp .env.example .env   e preencha OPENROUTER_API_KEY
+ *   2) npm run m01:p01
  */
-import 'dotenv/config';
-import { OPENROUTER_URL, MODELO_PADRAO, temChave } from '../../compartilhado/modelo.js';
+import { chatCompletion, temChave } from '@applied-ai/openrouter-core';
 
-/** Monta e envia a requisição. Exportada para ser testada/reutilizada. */
-export async function perguntar(pergunta, { modelo = MODELO_PADRAO, fetchImpl = fetch } = {}) {
-  const resposta = await fetchImpl(`${OPENROUTER_URL}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      // A chave vai no cabeçalho Authorization (nunca no código-fonte!)
-      Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: modelo,
-      temperature: 0, // 0 = determinístico (bom para estudar)
-      messages: [
-        // system: define o "papel" e as regras do assistente
-        { role: 'system', content: 'Você é um professor didático. Responda em até 3 frases.' },
-        // user: a pergunta da pessoa
-        { role: 'user', content: pergunta },
-      ],
-    }),
-  });
-
-  if (!resposta.ok) throw new Error(`HTTP ${resposta.status}: ${await resposta.text()}`);
-  const dados = await resposta.json();
-
-  return {
-    texto: dados.choices[0].message.content, // a resposta do modelo
-    tokens: dados.usage, // prompt_tokens, completion_tokens, total_tokens
-  };
+/** Faz uma pergunta ao modelo. Aceita `opcoes` para trocar modelo ou fetch (testes). */
+export function perguntar(pergunta, opcoes) {
+  return chatCompletion(
+    [
+      // system: as regras do assistente (você escreve)
+      { role: 'system', content: 'Você é um professor didático. Responda em até 3 frases.' },
+      // user: a pergunta da pessoa
+      { role: 'user', content: pergunta },
+    ],
+    opcoes,
+  );
 }
 
-// Só executa quando o arquivo é chamado direto (não quando importado por testes)
+// Este bloco só roda quando você executa o arquivo direto (não nos testes).
 if (import.meta.url === `file://${process.argv[1]}`) {
   if (!temChave()) {
-    console.log('Defina OPENROUTER_API_KEY no arquivo .env (copie de .env.example).');
+    console.log('Falta a chave. Copie .env.example para .env e preencha OPENROUTER_API_KEY.');
     process.exit(0);
   }
   const { texto, tokens } = await perguntar('O que é um token em um LLM?');
-  console.log(texto);
-  console.log('\nTokens usados:', tokens);
+  console.log('Resposta:', texto);
+  console.log('Tokens usados:', tokens);
 }
