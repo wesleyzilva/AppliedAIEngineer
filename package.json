@@ -5,9 +5,14 @@
   "description": "Estudos da Pós-Graduação em Engenharia de Software em IA Aplicada",
   "workspaces": [
     "packages/*",
-    "disciplinas/02-apis-de-ia-generativa-e-prompt-engineering"
+    "disciplinas/02-apis-de-ia-generativa-e-prompt-engineering/modulo-*/pratica-*"
   ],
   "scripts": {
-    "test": "npm test --workspaces --if-present"
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "engines": { "node": ">=22.18.0" },
+  "devDependencies": {
+    "typescript": "^5.9.0"
   }
 }

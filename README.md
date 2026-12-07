@@ -30,50 +30,46 @@ A regra é simples: **uma pasta por disciplina, uma subpasta por módulo, e uma 
 ```text
 AppliedAIEngineer/
 ├── package.json                        ← workspace npm (um npm install para tudo)
+├── .vscode/launch.json                 ← "Attach (inspect 9229)"
 ├── packages/
-│   └── openrouter-core/                ← camada reutilizável: config, cliente REST, modelo LangChain
+│   └── core/                           ← @applied-ai/core: OpenRouterService, logger, cliente simulado
 ├── disciplinas/
 │   ├── _modelo/                        ← copie para começar uma disciplina nova
 │   ├── 00-ambientacao/
 │   ├── 01-fundamentos-de-ia-e-llms/    ← práticas antigas (cada uma com seu package.json)
 │   └── 02-apis-de-ia-generativa-e-prompt-engineering/
-│       ├── README.md
-│       ├── .env.example
-│       └── src/
-│           ├── modulo-01-openrouter/pratica-01-chamada-rest/
-│           └── modulo-02-langgraph/pratica-01-primeiro-grafo/
+│       ├── modulo-01-openrouter/pratica-01-smart-model-router-gateway/
+│       └── modulo-02-langgraph/pratica-01-langchain-intro/
 ├── projetos-pessoais/
 │   └── ia-local-tpm/                   ← IA local com RAG (antigo module09)
 └── docs/                               ← roadmap, arquitetura, changelog
 ```
 
+## Padrão de código
+
+Seguimos o mesmo padrão do curso ([repositório oficial](https://github.com/unipds-engenharia-de-ia-aplicada/engenharia-de-software-com-ia-aplicada)): TypeScript executado direto pelo Node (22.18+), Fastify, `@types/node`, `index.ts` como entrada, `--inspect` no script `dev`, testes com `node:test` e `app.inject()`.
+
+Acrescentamos **logs explicativos** (`createLogger`, com notas `💡 Por quê`) e **código comentado em português**.
+
 ## Arquitetura reaproveitável
 
-Tudo que fala com o OpenRouter vive em [`packages/openrouter-core`](packages/openrouter-core) e é usado por todas as práticas e projetos:
-
-- `config.js`: endereço, chave e modelo padrão.
-- `cliente.js`: chamada REST pura, para entender o que acontece por baixo.
-- `langchain.js`: `criarModelo()`, o modelo LangChain pronto, com modo simulado sem chave.
-
-Para usar numa disciplina nova: adicione a pasta em `workspaces` no `package.json` da raiz, declare `"@applied-ai/openrouter-core": "*"` nas dependências dela e importe `{ criarModelo, chatCompletion }`.
+O que se repete vive em [`packages/core`](packages/core) (`@applied-ai/core`): o `OpenRouterService`, o logger e um cliente simulado para rodar sem chave. Cada prática declara `"@applied-ai/core": "*"` e importa de lá.
 
 ## Como rodar
 
 ```bash
 npm install                      # na raiz, uma vez
 npm test                         # testes de tudo, offline
-cd disciplinas/02-apis-de-ia-generativa-e-prompt-engineering
-cp .env.example .env             # opcional: coloque sua OPENROUTER_API_KEY
-npm run m01:p01                  # módulo 01, prática 01
-npm run m02:p01                  # módulo 02, prática 01
+npm run typecheck
+cd disciplinas/02-apis-de-ia-generativa-e-prompt-engineering/modulo-01-openrouter/pratica-01-smart-model-router-gateway
+cp .env.example .env             # opcional: sem chave usa respostas simuladas
+npm run dev                      # com --inspect e --watch
 ```
-
-Sem chave de API, o modelo é simulado: dá para estudar o fluxo sem gastar créditos. Com a chave, as mesmas práticas chamam modelos reais.
 
 ## Convenções
 
 - Pasta de disciplina: `NN-nome-em-minusculas`. Módulo: `modulo-NN-tema`. Prática: `pratica-NN-nome`.
-- Cabeçalho de cada `index.js`: objetivo, conceitos e como rodar.
-- Comentários explicam o *porquê*, não só o *quê*.
-- Cada prática tem um teste offline. Dependências externas (modelo, rede, banco) entram por parâmetro, para poderem ser trocadas por versões falsas.
+- Cada prática é um projeto npm próprio, com `src/`, `tests/`, `tsconfig.json`, `.env.example` e `README.md`.
+- Comentários explicam o *porquê*, não só o *quê*. Cabeçalho de cada arquivo diz o papel dele.
+- Dependências externas (modelo, rede, banco) entram por parâmetro, para serem trocadas por versões simuladas nos testes.
 - Segredos só em `.env`, que está no `.gitignore`.

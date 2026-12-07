@@ -1,0 +1,10 @@
+// Porta de entrada do pacote: as práticas importam tudo daqui.
+//   import { OpenRouterService, createLogger } from '@applied-ai/core'
+export { createLogger, setLogLevel } from './logger.ts'
+export type { Logger, LogLevel } from './logger.ts'
+export { hasApiKey, readApiKey } from './config.ts'
+export type { OpenRouterConfig, ProviderSort } from './config.ts'
+export { OpenRouterService } from './openrouterService.ts'
+export type { LLMResponse, ChatClient } from './openrouterService.ts'
+export { createSimulatedClient } from './simulatedClient.ts'
+export type { SimulatedClient } from './simulatedClient.ts'

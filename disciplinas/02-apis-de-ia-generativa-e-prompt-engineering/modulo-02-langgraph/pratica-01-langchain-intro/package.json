@@ -1,0 +1,27 @@
+{
+  "name": "m02-p01-langchain-intro",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Módulo 02 · Prática 01 — Primeiro grafo com LangChain + LangGraph exposto em Fastify",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --inspect --watch src/index.ts",
+    "start": "node --env-file-if-exists=.env src/index.ts",
+    "test": "node --env-file-if-exists=.env --test \"./tests/**/*.test.ts\"",
+    "test:dev": "node --env-file-if-exists=.env --inspect --watch --test \"./tests/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "langgraph:serve": "npx @langchain/langgraph-cli@latest dev"
+  },
+  "engines": { "node": ">=22.18.0" },
+  "dependencies": {
+    "@applied-ai/core": "*",
+    "@langchain/core": "^1.1.19",
+    "@langchain/langgraph": "^1.1.0",
+    "fastify": "^5.7.4",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.12"
+  }
+}
