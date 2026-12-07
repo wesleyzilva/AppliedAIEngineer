@@ -96,7 +96,7 @@ class OllamaClient:
         )
         return answer or self._fallback_response(prompt)
 
-    def embed(self, text: str) -> list[float]:
+    def embed(self, text: str, *, require_real: bool = False) -> list[float]:
         started = time.perf_counter()
         call = {
             "operation": "embed",
@@ -105,7 +105,16 @@ class OllamaClient:
             "input_characters": len(text),
         }
         if not self.is_available():
-            self._log_call(call, started, status="unavailable_fallback")
+            self._log_call(
+                call,
+                started,
+                status="unavailable" if require_real else "unavailable_fallback",
+            )
+            if require_real:
+                raise RuntimeError(
+                    "Ollama não está disponível. O backend pgvector exige embeddings reais; "
+                    "inicie Ollama e confirme o modelo de embeddings."
+                )
             return self._deterministic_embedding(text)
 
         payload = {
@@ -114,26 +123,39 @@ class OllamaClient:
         }
         try:
             data = self._post_json("/api/embed", payload)
-            embeddings = data.get("embeddings")
-            if isinstance(embeddings, list) and embeddings and isinstance(embeddings[0], list):
-                vector = [float(value) for value in embeddings[0]]
-                self._log_call(
-                    call,
-                    started,
-                    status="success",
-                    vector_dimensions=len(vector),
-                    ollama_stats=self._response_stats(data),
-                )
-                return vector
-            self._log_call(call, started, status="invalid_response_fallback")
         except Exception as error:
             self._log_call(
                 call,
                 started,
-                status="error_fallback",
+                status="error" if require_real else "error_fallback",
                 error_type=type(error).__name__,
             )
+            if require_real:
+                raise RuntimeError(
+                    f"Falha ao gerar embedding real com o modelo {self.embed_model}."
+                ) from error
+            return self._deterministic_embedding(text)
 
+        embeddings = data.get("embeddings")
+        if isinstance(embeddings, list) and embeddings and isinstance(embeddings[0], list):
+            vector = [float(value) for value in embeddings[0]]
+            self._log_call(
+                call,
+                started,
+                status="success",
+                vector_dimensions=len(vector),
+                ollama_stats=self._response_stats(data),
+            )
+            return vector
+        self._log_call(
+            call,
+            started,
+            status="invalid_response" if require_real else "invalid_response_fallback",
+        )
+        if require_real:
+            raise RuntimeError(
+                f"O modelo {self.embed_model} não retornou um embedding válido."
+            )
         return self._deterministic_embedding(text)
 
     def _response_stats(self, data: dict[str, Any]) -> dict[str, Any]:

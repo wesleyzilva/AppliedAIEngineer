@@ -118,6 +118,9 @@
     .chat-message.error { border-color: #fb7185; background: #311a24; }
     .chat-message small { display: block; margin-top: 8px; color: var(--muted); }
     .chat-form textarea { width: 100%; min-height: 82px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: #071421; color: var(--text); resize: vertical; }
+    .connection-controls { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr) auto; gap: 10px; align-items: end; }
+    .connection-controls label { display: grid; gap: 4px; color: var(--muted); font-size: .86rem; }
+    .connection-controls input { min-width: 0; padding: 8px; border: 1px solid var(--border); border-radius: 7px; background: #071421; color: var(--text); }
     .source-picker { margin: 12px 0; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
     .source-picker legend { padding: 0 5px; color: #d9f3ff; font-weight: 700; }
     .source-picker-list { display: flex; flex-wrap: wrap; gap: 8px 14px; }
@@ -143,6 +146,7 @@
       header { padding-top: 30px; }
       .two-col, .architecture, nav { grid-template-columns: 1fr; }
       .chat-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .connection-controls { grid-template-columns: 1fr; }
       nav strong { grid-column: auto; }
       .node { min-height: auto; }
       .node:not(:last-child)::after { content: "↓"; top: auto; right: 14px; bottom: -18px; }
@@ -177,6 +181,7 @@
         <a href="#runbook">Hands-on implementation</a>
         <a href="#chat">Local integration chat</a>
         <a href="#rag">How the current RAG works</a>
+        <a href="#database">PostgreSQL and pgvector</a>
         <a href="#validation">Validation and learning experiments</a>
         <a href="#parameters">Parameters and call logs</a>
         <a href="#risks">Risks and troubleshooting</a>
@@ -382,7 +387,7 @@ python -m tpm_ai.cli agent "Resuma o documento de TPM e cite a fonte."</code></p
         <section id="chat">
           <div class="eyebrow">06 · Local integration test</div>
           <h2>Chat with your local assistant</h2>
-          <p>Install Module 09 into the repository <code>.venv</code> in editable mode once. The service serves this HTML and connects the chat to the same local RAG, Ollama model, and call logs used by the CLI; it listens only on this computer (<code>127.0.0.1</code>).</p>
+          <p>Install Module 09 into the repository <code>.venv</code> in editable mode once. The Python service connects the chat to the local RAG, Ollama model, and call logs; it listens only on this computer (<code>127.0.0.1</code>). It can serve this HTML locally or provide a protected local API to a trusted GitHub Pages copy.</p>
           <pre><code>Set-Location "E:\wesleyzilva\repo\AppliedAIEngineer"
 .\.venv\Scripts\Activate.ps1
 Set-Location .\modules\module09
@@ -393,18 +398,45 @@ python -m pip install -e .</code></pre>
 Set-Location .\modules\module09
 python -m tpm_ai.cli web --port 8766</code></pre>
           <p>Run the install command once with your repository <code>.venv</code> activated. After that, open PowerShell in <code>module09</code>, activate the same <code>.venv</code> if needed, and run only <code>python -m tpm_ai.cli web --port 8766</code>. Keep that terminal open and navigate to <code>http://127.0.0.1:8766/</code>. Opening this HTML directly as a <code>file://</code> page does not enable its local chat integration.</p>
-          <div id="chat-status" class="callout" role="status" aria-live="polite">Checking the local chat service…</div>
+          <details>
+            <summary>Use GitHub Pages with this visitor’s own computer</summary>
+            <p>GitHub Pages hosts only the static page. Each visitor must run Ollama and this Python service on their own computer; their documents, model calls, and database stay there. For this site, start the service with the GitHub Pages URL allowed:</p>
+            <pre><code>Set-Location "E:\wesleyzilva\repo\AppliedAIEngineer"
+.\.venv\Scripts\Activate.ps1
+Set-Location .\modules\module09
+python -m tpm_ai.cli web --port 8766 --allow-origin "https://wesleyzilva.github.io/AIwebserver"</code></pre>
+            <p>The service prints a new temporary access token each time it starts. On the trusted GitHub Pages page, leave the local API address as <code>http://127.0.0.1:8766</code>, paste the token, and select <b>Connect to my computer</b>. The browser-origin check uses only <code>https://wesleyzilva.github.io</code>; URL paths such as <code>/AIwebserver</code> are not part of an origin. The exact deployed Pages URL must still point to this manual.</p>
+            <p>Never commit or share the token. It is not saved by the page and expires when the local service stops. Only allow a Pages domain whose code you trust: JavaScript served from the allowed origin can access the local API while the token is entered. The API remains bound to <code>127.0.0.1</code>; do not expose port <code>8766</code> on your LAN or the internet. This does not let other visitors use your computer—each person must install the project, Ollama, and models locally.</p>
+          </details>
+          <div class="step">
+            <h3>Connect this page to your computer</h3>
+            <p>This page may be hosted on GitHub Pages, but the AI, documents, and database stay on the computer running the local Python service. Start that service with the trusted Pages origin enabled, then paste the temporary token printed in its terminal. The token is used only in this page’s memory, is not saved, and is never included in the repository.</p>
+            <div class="connection-controls">
+              <label for="local-api-url">Local API address
+                <input id="local-api-url" type="url" value="http://127.0.0.1:8766" autocomplete="url">
+              </label>
+              <label for="local-api-token">Temporary token from the local terminal
+                <input id="local-api-token" type="password" autocomplete="off" spellcheck="false">
+              </label>
+              <button id="local-api-connect" class="small-button" type="button">Connect to my computer</button>
+            </div>
+            <p class="subtle">Only use this with the GitHub Pages site and computer you trust. Keep the service bound to <code>127.0.0.1</code>; do not expose its port to your network or the internet.</p>
+          </div>
+          <div id="chat-status" class="callout" role="status" aria-live="polite">Enter the local access token to connect this page to your computer.</div>
           <div id="chat-window" class="chat-window" role="log" aria-live="polite" aria-label="Local assistant conversation"></div>
           <form id="chat-form" class="chat-form">
             <label for="chat-question"><b>Your message</b></label>
             <textarea id="chat-question" maxlength="8000" required placeholder="Ask a question. Example: Help me create a learning plan from my local documents."></textarea>
             <fieldset class="source-picker">
-              <legend>Documents for context</legend>
-              <p class="subtle">Select one or more files to limit retrieval. Leave all unchecked to search every indexed document.</p>
+              <legend>Topic and documents for context</legend>
+              <label for="chat-topic">Topic space
+                <select id="chat-topic"><option value="">All topics</option></select>
+              </label>
+              <p class="subtle">Pick a topic to keep retrieval within that subject. You may then select individual files. Leaving the topic as All and all files unchecked searches the entire index.</p>
               <div id="chat-source-list" class="source-picker-list" aria-live="polite">Loading indexed documents…</div>
             </fieldset>
             <div class="chat-controls">
-              <label>Chat model
+              <label>Ollama chat model
                 <input id="chat-model" value="qwen3.5:4b" maxlength="200">
               </label>
               <label>Retrieved chunks (RAG top-k)
@@ -429,8 +461,8 @@ python -m tpm_ai.cli web --port 8766</code></pre>
               <span id="chat-duration" class="duration-summary" aria-live="polite"></span>
             </div>
           </form>
-          <p class="subtle">The browser retains this conversation only in the open page. Chat text is sent to the local Python service and Ollama on this computer; it is not included in the telemetry log. The last four turns may be sent as conversational context. The app logs model calls and timings without message text. Add Markdown, text, or CSV files under <code>data\docs\</code> and run <code>python -m tpm_ai.cli ingest</code> before selecting them.</p>
-          <div class="callout warn">The interactive chat requires the local web command above. The regular <code>agent</code> command and <code>logs</code> command continue to work directly in PowerShell.</div>
+          <p class="subtle">The browser retains this conversation only in the open page. Chat text is sent to the local Python service and the selected Ollama model on this computer; it is not included in the telemetry log. The last four turns may be sent as conversational context. The app logs model calls and timings without message text. Add Markdown, text, or CSV files under the matching <code>data\docs\&lt;topic&gt;\</code> folder and run <code>python -m tpm_ai.cli ingest</code> before selecting them.</p>
+          <div class="callout warn">The interactive chat requires the local web command above. The GitHub Pages version also requires an explicit local connection and temporary token. The regular <code>agent</code> command and <code>logs</code> command continue to work directly in PowerShell.</div>
         </section>
 
         <section id="rag">
@@ -440,15 +472,64 @@ python -m tpm_ai.cli web --port 8766</code></pre>
             <li><b>Ingestion:</b> the indexer discovers Markdown, text, and CSV files beneath <code>data/docs/</code>.</li>
             <li><b>Chunking:</b> paragraphs are grouped into chunks of roughly 600 characters.</li>
             <li><b>Embedding:</b> Ollama is asked to encode each chunk with <code>nomic-embed-text</code>.</li>
-            <li><b>Persistence:</b> SQLite stores source path, title, text, chunk position, and a serialized embedding.</li>
-            <li><b>Retrieval:</b> lexical term counts and cosine similarity are combined to rank candidate chunks; the highest-ranked results are returned.</li>
+            <li><b>Persistence:</b> SQLite is the default and stores source path, title, text, chunk position, and embeddings; PostgreSQL with pgvector is an optional Docker backend.</li>
+            <li><b>Retrieval:</b> PostgreSQL first orders candidates by pgvector cosine distance; lexical term counts and cosine similarity are then combined to rank the candidate chunks.</li>
             <li><b>Generation:</b> the assistant sends the question and selected context to Qwen, then returns an answer and source metadata.</li>
           </ol>
           <div class="callout warn"><b>Known implementation limitation:</b> lexical matching carries substantial weight even though embeddings are stored. When Ollama is unavailable, the fallback embeddings are deterministic placeholders, not meaningful semantic vectors. Keyword search may still produce results, but this is not equivalent to genuine semantic retrieval. If Ollama is unavailable for generation, the application reports the failure rather than fabricating a model answer.</div>
           <div class="callout good"><b>Choose context sources:</b> in the chat, select one or more indexed files to restrict retrieval to those documents. With no files selected, retrieval searches the complete index. The CLI supports the same filter with repeatable <code>--source</code> options, for example <code>python -m tpm_ai.cli agent "Refine meu resumo profissional" --source docs\perfil-profissional.md</code>. Add or edit Markdown, text, or CSV files under <code>data\docs\</code>, then run <code>python -m tpm_ai.cli ingest</code> to refresh the index and source list.</div>
+          <div class="callout good"><b>Subject-separated knowledge:</b> documents in a first-level topic folder are tagged with that topic and only retrieved when the same topic is chosen. Example: <code>data\docs\trading\</code>. Existing root-level profile files are classified under <code>professional-profile</code>. The searchable database remains one PostgreSQL database (or SQLite): topic metadata and retrieval filters separate each knowledge area without duplicating infrastructure.</div>
           <div class="two-col">
             <div class="mini"><h3>RAG is not fine-tuning</h3><p class="subtle">RAG retrieves external text at query time. Fine-tuning changes model weights. This increment implements RAG; it does not train Qwen.</p></div>
             <div class="mini"><h3>RAG does not guarantee truth</h3><p class="subtle">Evaluate source coverage, retrieval relevance, and questions with no supporting evidence. A model should acknowledge gaps instead of presenting unsupported claims as facts.</p></div>
+          </div>
+        </section>
+
+        <section id="database">
+          <div class="eyebrow">07 · Optional local database backend</div>
+          <h2>Connect the RAG index to PostgreSQL with pgvector</h2>
+          <p>SQLite remains the default. The optional Docker backend stores the document chunks and embeddings in PostgreSQL, uses pgvector cosine-distance retrieval, and keeps its data in a named Docker volume. In this mode, indexing and search require genuine Ollama embeddings and reject the deterministic offline fallback. It is still local-first: the database port is bound to <code>127.0.0.1</code>.</p>
+          <div class="callout warn"><b>Use local credentials:</b> create <code>.env</code> from <code>.env.example</code>, replace the example password, and never commit <code>.env</code>. The PostgreSQL backend is selected only when <code>TPM_DATABASE_URL</code> is set; without it, the existing SQLite index remains in use.</div>
+          <pre><code>Set-Location "E:\wesleyzilva\repo\AppliedAIEngineer\modules\module09"
+Copy-Item .env.example .env
+notepad .env
+docker compose up -d
+docker compose ps
+python -m pip install -e ".[postgres]"
+$settings = @{}
+Get-Content .env | ForEach-Object { if ($_ -match '^([^#=]+)=(.*)$') { $settings[$matches[1]] = $matches[2] } }
+$env:TPM_DATABASE_URL = "postgresql://$($settings.POSTGRES_USER):$($settings.POSTGRES_PASSWORD)@127.0.0.1:$($settings.POSTGRES_PORT)/$($settings.POSTGRES_DB)"
+python -m tpm_ai.cli db status
+docker compose exec rag-db psql -U local_ai -d local_ai -c "SELECT extname, extversion FROM pg_extension WHERE extname = 'vector';"
+Invoke-RestMethod http://localhost:11434/api/tags
+python -m tpm_ai.cli ingest
+python -m tpm_ai.cli db status
+docker compose exec rag-db psql -U local_ai -d local_ai -c "SELECT path, title, chunk_index, vector_dims(embedding) FROM chunks ORDER BY path, chunk_index;"</code></pre>
+          <p>The PowerShell commands read the password from the ignored local <code>.env</code> without printing it. The first <code>db status</code> creates the PostgreSQL schema and enables pgvector. A successful status reports <code>"backend": "postgresql"</code>, a connected database, and counts for indexed documents and chunks. Ingestion rebuilds the PostgreSQL index from <code>data\docs\</code>; it does not migrate or erase the SQLite database.</p>
+          <p>Before ingestion, confirm Ollama responds and <code>nomic-embed-text</code> is installed. PostgreSQL rejects fallback embeddings, so it will not silently store non-semantic vectors when Ollama cannot produce a real embedding. The SQL inspection command shows document metadata and vector dimensions, not document contents.</p>
+          <div class="callout good"><b>Learning experiment:</b> run the same fixed question with SQLite and PostgreSQL, compare retrieved source paths and elapsed time, then add a document and ingest again. When you remove <code>TPM_DATABASE_URL</code> from the PowerShell session, the CLI returns to SQLite. See <code>localAI.md</code> for the stop/start and persistence commands.</div>
+          <div class="step">
+            <h3>Organize topics and connect an Ollama Llama model</h3>
+            <p>The Python RAG service connects to PostgreSQL/pgvector (or SQLite), filters documents by topic, retrieves relevant excerpts, and sends only those excerpts plus your question to Ollama. The Llama model does not connect to SQL or receive database credentials. Embeddings still come from <code>nomic-embed-text</code>; the selected chat model generates the answer. Download a Llama model with Ollama, then select its exact installed tag below or in the CLI:</p>
+            <pre><code>$ollama = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"
+&amp; $ollama pull llama3.2
+&amp; $ollama list
+python -m tpm_ai.cli db topics
+python -m tpm_ai.cli ingest
+python -m tpm_ai.cli agent "Quais regras de risco registrei para WIN?" --topic trading --model llama3.2
+python -m tpm_ai.cli agent "Como posso organizar meu perfil?" --topic professional-profile --model llama3.2</code></pre>
+            <table>
+              <thead><tr><th>Folder under <code>data/docs/</code></th><th>Subject</th></tr></thead>
+              <tbody>
+                <tr><td><code>trading/</code></td><td>WIN, trading, risk studies, NTSL and Profit robots</td></tr>
+                <tr><td><code>dental-whatsapp/</code></td><td>Dental office workflows, WhatsApp, AI and n8n</td></tr>
+                <tr><td><code>book-menu-transformacao/</code></td><td>Your book, <i>Menu de Transformação</i></td></tr>
+                <tr><td><code>professional-profile/</code></td><td>Professional profile, portfolio and project evidence</td></tr>
+                <tr><td><code>agile-methodology/</code></td><td>Agile methods and practices</td></tr>
+                <tr><td><code>technical-product-manager/</code></td><td>Technical Product Manager studies and work</td></tr>
+              </tbody>
+            </table>
+            <p>These are topic filters in one database, not six separate database servers. Put your authorized Markdown, text or CSV notes in the matching folder and run <code>python -m tpm_ai.cli ingest</code> again. Root-level legacy profile files remain assigned to <code>professional-profile</code>. The RAG can answer about these subjects, but it does not execute trading robots or send patient messages; future WhatsApp integration requires separate privacy and webhook security design. See <code>localAI.md</code> for the full setup.</p>
           </div>
         </section>
 
@@ -477,7 +558,7 @@ python -m tpm_ai.cli web --port 8766</code></pre>
             <p>From the module root, use a development Python environment with <code>pytest</code> installed. These tests do not require Ollama or downloaded models; keep development tools in your development Python environment.</p>
             <pre><code>python -m pytest -q</code></pre>
             <button class="copy" type="button">Copy commands</button><span class="copy-status" aria-live="polite"></span>
-            <p><b>Expected result:</b> the current suite reports <code>15 passed</code>. If pytest is not installed in the development environment, install it there with <code>python -m pip install pytest</code>, then rerun the test command.</p>
+            <p><b>Expected result:</b> the current suite reports <code>22 passed</code>. If pytest is not installed in the development environment, install it there with <code>python -m pip install pytest</code>, then rerun the test command.</p>
           </div>
           <div class="callout good"><b>Definition of done for the learning objective:</b> you can explain the request flow, distinguish retrieval from generation, run the workflow locally, inspect the evidence, and describe at least one limitation of the current implementation.</div>
         </section>
@@ -810,7 +891,46 @@ python -m pytest -q</code></pre>
       const chatDuration = document.getElementById("chat-duration");
       const chatSend = document.getElementById("chat-send");
       const chatSourceList = document.getElementById("chat-source-list");
+      const chatTopic = document.getElementById("chat-topic");
+      const localApiUrl = document.getElementById("local-api-url");
+      const localApiToken = document.getElementById("local-api-token");
+      const localApiConnect = document.getElementById("local-api-connect");
+      const localApiUrlKey = "module09.localApiUrl";
       const chatHistory = [];
+      let indexedDocuments = [];
+      let connected = false;
+
+      if (sessionStorage.getItem(localApiUrlKey)) {
+        localApiUrl.value = sessionStorage.getItem(localApiUrlKey);
+      } else if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+        localApiUrl.value = location.origin;
+      }
+
+      function localApiBaseUrl() {
+        const endpoint = new URL(localApiUrl.value.trim());
+        if (
+          endpoint.protocol !== "http:"
+          || !["127.0.0.1", "localhost"].includes(endpoint.hostname)
+          || endpoint.username
+          || endpoint.password
+          || endpoint.search
+          || endpoint.hash
+        ) {
+          throw new Error("The API address must be a local HTTP URL such as http://127.0.0.1:8766.");
+        }
+        return endpoint.origin;
+      }
+
+      function localApiFetch(path, options = {}) {
+        const headers = new Headers(options.headers || {});
+        const token = localApiToken.value.trim();
+        if (token) headers.set("Authorization", `Bearer ${token}`);
+        return fetch(new URL(path, `${localApiBaseUrl()}/`), {
+          ...options,
+          headers,
+          cache: "no-store"
+        });
+      }
 
       function formatDuration(milliseconds) {
         return `${milliseconds.toFixed(2)} ms / ${(milliseconds / 1000).toFixed(3)} s / ${(milliseconds / 60000).toFixed(4)} min`;
@@ -831,15 +951,44 @@ python -m pytest -q</code></pre>
 
       async function loadSourceChoices() {
         try {
-          const response = await fetch("/api/documents", { cache: "no-store" });
-          if (!response.ok) throw new Error(`Document list request failed (${response.status}).`);
-          const data = await response.json();
-          chatSourceList.replaceChildren();
-          if (!data.documents.length) {
-            chatSourceList.textContent = "No indexed documents yet. Add files under data\\docs\\ and run the ingest command.";
-            return;
+          const [documentsResponse, topicsResponse] = await Promise.all([
+            localApiFetch("/api/documents"),
+            localApiFetch("/api/topics")
+          ]);
+          if (!documentsResponse.ok || !topicsResponse.ok) {
+            throw new Error(`Index request failed (${documentsResponse.status}/${topicsResponse.status}).`);
           }
-          for (const sourceDocument of data.documents) {
+          const [documentsData, topicsData] = await Promise.all([
+            documentsResponse.json(),
+            topicsResponse.json()
+          ]);
+          indexedDocuments = documentsData.documents;
+          chatTopic.replaceChildren(new Option("All topics", ""));
+          for (const topic of topicsData.topics) {
+            const option = document.createElement("option");
+            option.value = topic.slug;
+            option.textContent = `${topic.label} (${topic.documents})`;
+            chatTopic.append(option);
+          }
+          renderSourceChoices();
+        } catch (error) {
+          chatSourceList.textContent = `Unable to load indexed topics and documents: ${error.message}`;
+          throw error;
+        }
+      }
+
+      function renderSourceChoices() {
+        chatSourceList.replaceChildren();
+        const visibleDocuments = chatTopic.value
+          ? indexedDocuments.filter((item) => item.topic === chatTopic.value)
+          : indexedDocuments;
+        if (!visibleDocuments.length) {
+          chatSourceList.textContent = chatTopic.value
+            ? "No indexed documents in this topic yet. Add files to its data\\docs\\<topic>\\ folder and run ingest."
+            : "No indexed documents yet. Add files under data\\docs\\<topic>\\ and run ingest.";
+          return;
+        }
+        for (const sourceDocument of visibleDocuments) {
             const label = document.createElement("label");
             const checkbox = document.createElement("input");
             checkbox.type = "checkbox";
@@ -849,15 +998,14 @@ python -m pytest -q</code></pre>
             path.textContent = sourceDocument.path;
             label.append(checkbox, path);
             chatSourceList.append(label);
-          }
-        } catch (error) {
-          chatSourceList.textContent = `Unable to load indexed documents: ${error.message}`;
         }
       }
 
+      chatTopic.addEventListener("change", renderSourceChoices);
+
       async function refreshCallLog() {
         try {
-          const response = await fetch("/api/logs", { cache: "no-store" });
+          const response = await localApiFetch("/api/logs");
           if (!response.ok) return;
           const data = await response.json();
           renderCallEvents(data.events || []);
@@ -866,24 +1014,52 @@ python -m pytest -q</code></pre>
         }
       }
 
-      fetch("/api/health", { cache: "no-store" })
-        .then((response) => {
-          if (!response.ok) throw new Error("Local server returned an error.");
-          return response.json();
-        })
-        .then((data) => {
+      async function connectLocalApi() {
+        localApiConnect.disabled = true;
+        connected = false;
+        chatStatus.className = "callout";
+        chatStatus.textContent = "Connecting to your local computer…";
+        try {
+          const healthResponse = await localApiFetch("/api/health");
+          const health = await healthResponse.json();
+          if (!healthResponse.ok) {
+            throw new Error(health.error || `Local service returned ${healthResponse.status}.`);
+          }
+          sessionStorage.setItem(localApiUrlKey, localApiBaseUrl());
+          await loadSourceChoices();
+          await refreshCallLog();
+          connected = true;
           chatStatus.className = "callout good";
-          chatStatus.textContent = `Connected to the local chat service. Default model: ${data.model}.`;
-        })
-        .catch(() => {
+          chatStatus.textContent = `Connected to your computer. Default model: ${health.model}.`;
+        } catch (error) {
           chatStatus.className = "callout warn";
-          chatStatus.textContent = "Local chat is not connected. Start `python -m tpm_ai.cli web` from module09, then open http://127.0.0.1:8766/.";
-        });
+          chatStatus.textContent = `Could not connect: ${error.message} Check that the local service is running, the Pages origin is allowed, and the temporary token is correct.`;
+        } finally {
+          localApiConnect.disabled = false;
+        }
+      }
+
+      localApiConnect.addEventListener("click", connectLocalApi);
+      if (
+        location.hostname === "localhost"
+        || location.hostname === "127.0.0.1"
+        || localApiToken.value
+      ) {
+        connectLocalApi();
+      } else {
+        chatStatus.textContent = "Start the local service, paste its temporary token above, then connect.";
+        chatSourceList.textContent = "Connect to your computer to load its indexed documents.";
+      }
 
       chatForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         const question = chatQuestion.value.trim();
         if (!question || chatSend.disabled) return;
+        if (!connected) {
+          chatStatus.className = "callout warn";
+          chatStatus.textContent = "Connect this page to your computer before sending a question.";
+          return;
+        }
 
         const model = document.getElementById("chat-model").value.trim();
         const topK = Number(document.getElementById("chat-top-k").value);
@@ -891,6 +1067,7 @@ python -m pytest -q</code></pre>
         const numPredict = Number(document.getElementById("chat-num-predict").value);
         const seedValue = document.getElementById("chat-seed").value;
         const thinkValue = document.getElementById("chat-think").value;
+        const topic = chatTopic.value || null;
         const sources = [...chatSourceList.querySelectorAll('input[name="chat-source"]:checked')]
           .map((checkbox) => checkbox.value);
         const options = { temperature, num_predict: numPredict };
@@ -908,7 +1085,7 @@ python -m pytest -q</code></pre>
         }, 100);
 
         try {
-          const response = await fetch("/api/chat", {
+          const response = await localApiFetch("/api/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -916,6 +1093,7 @@ python -m pytest -q</code></pre>
               history: chatHistory.slice(-8, -1),
               model,
               top_k: topK,
+              topic,
               sources,
               options,
               think: thinkValue === "false" ? false : thinkValue

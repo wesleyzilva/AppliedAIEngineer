@@ -48,6 +48,7 @@ def _build_parser() -> argparse.ArgumentParser:
         default=[],
         help="Limita a busca a um documento indexado; pode ser repetido",
     )
+    ask.add_argument("--topic", help="Filtra por assunto (use `db topics` para ver os assuntos)")
     ask.add_argument("--path", default=str(DOCS_DIR), help="Diretório com os documentos de origem")
     ask.add_argument("--db", default=str(DB_PATH), help="Arquivo SQLite para o índice")
 
@@ -60,6 +61,7 @@ def _build_parser() -> argparse.ArgumentParser:
         default=[],
         help="Limita o contexto a um documento indexado; pode ser repetido",
     )
+    agent.add_argument("--topic", help="Filtra o contexto por assunto (use `db topics` para ver os assuntos)")
     agent.add_argument("--path", default=str(DOCS_DIR), help="Diretório com os documentos de origem")
     agent.add_argument("--db", default=str(DB_PATH), help="Arquivo SQLite para o índice")
     agent.add_argument("--model", default=DEFAULT_MODEL, help="Modelo local para geração de respostas")
@@ -89,8 +91,20 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Filtra o tipo de operação exibida",
     )
 
+    db = subparsers.add_parser("db", help="Inspeciona o banco do índice RAG")
+    db_subparsers = db.add_subparsers(dest="db_command", required=True)
+    db_subparsers.add_parser("status", help="Verifica a conexão e o conteúdo do banco")
+    db_subparsers.add_parser("topics", help="Lista assuntos e quantidade de documentos")
+
     web = subparsers.add_parser("web", help="Abre o manual e chat local no navegador")
     web.add_argument("--port", type=int, default=8766, help="Porta local do servidor (loopback only)")
+    web.add_argument(
+        "--allow-origin",
+        help=(
+            "Permite que uma página HTTPS confiável acesse a API local; "
+            "origens remotas exigem o token temporário exibido ao iniciar"
+        ),
+    )
 
     return parser
 
@@ -189,42 +203,53 @@ def main() -> None:
             parser.error(f"TPM_GENERATION_OPTIONS: {error}")
 
     if args.command == "ingest":
-        index = RAGIndex(docs_root=Path(args.path), db_path=Path(args.db))
-        count = index.ingest(Path(args.path))
+        try:
+            index = RAGIndex(docs_root=Path(args.path), db_path=Path(args.db))
+            count = index.ingest(Path(args.path))
+        except (OSError, RuntimeError) as error:
+            raise SystemExit(str(error)) from error
         print(json.dumps({"status": "ok", "ingested_chunks": count}, ensure_ascii=False))
         return
 
     if args.command == "ask":
-        index = RAGIndex(docs_root=Path(args.path), db_path=Path(args.db))
-        if index.is_empty():
-            index.ingest(Path(args.path))
         try:
+            index = RAGIndex(docs_root=Path(args.path), db_path=Path(args.db))
+            if index.is_empty():
+                index.ingest(Path(args.path))
             source_paths = index.resolve_source_paths(args.source) if args.source else None
+            topic = index.resolve_topic(args.topic)
+            matches = index.search(
+                args.question,
+                top_k=args.top_k,
+                source_paths=source_paths,
+                topic=topic,
+            )
         except ValueError as error:
             parser.error(str(error))
-        matches = index.search(args.question, top_k=args.top_k, source_paths=source_paths)
+        except (OSError, RuntimeError) as error:
+            raise SystemExit(str(error)) from error
         print(json.dumps({"question": args.question, "results": matches}, ensure_ascii=False, indent=2))
         return
 
     if args.command == "agent":
-        agent = LocalAssistant(
-            docs_root=args.path,
-            db_path=args.db,
-            llm=OllamaClient(model=args.model),
-        )
         try:
+            agent = LocalAssistant(
+                docs_root=args.path,
+                db_path=args.db,
+                llm=OllamaClient(model=args.model),
+            )
             if args.source:
                 agent.index.resolve_source_paths(args.source)
-        except ValueError as error:
-            parser.error(str(error))
-        try:
             answer = agent.run(
                 args.question,
                 top_k=args.top_k,
                 generation_options=generation_options,
                 think=args.think,
                 source_paths=args.source or None,
+                topic=args.topic,
             )
+        except ValueError as error:
+            parser.error(str(error))
         except TimeoutError as error:
             print(
                 "O Ollama excedeu o tempo limite ao gerar a resposta. "
@@ -234,6 +259,8 @@ def main() -> None:
                 file=sys.stderr,
             )
             raise SystemExit(1) from error
+        except (OSError, RuntimeError) as error:
+            raise SystemExit(str(error)) from error
         print(json.dumps(answer, ensure_ascii=False, indent=2))
         return
 
@@ -241,10 +268,26 @@ def main() -> None:
         _show_logs(Path(args.path), args.tail, args.operation)
         return
 
+    if args.command == "db":
+        try:
+            index = RAGIndex(docs_root=DOCS_DIR, db_path=DB_PATH)
+            result = (
+                index.database_status()
+                if args.db_command == "status"
+                else {"topics": index.list_topics()}
+            )
+        except (OSError, RuntimeError) as error:
+            raise SystemExit(str(error)) from error
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
+
     if args.command == "web":
         from .web import serve
 
-        serve(args.port)
+        try:
+            serve(args.port, allowed_origin=args.allow_origin)
+        except ValueError as error:
+            raise SystemExit(str(error)) from error
         return
 
     raise ValueError(f"Comando desconhecido: {args.command}")

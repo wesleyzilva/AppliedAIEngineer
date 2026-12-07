@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wesley Gomes da Silva - Portfolio & Edge AI (#askToProjectManager)</title>
+    <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Alerta para HR / Recrutadores -->
+        <div class="alert-box" id="ai-alert">
+            <div class="alert-content">
+                <span><strong>⚠️ Talent developer only:</strong> You need to adjust a local Chrome configuration to use this on-device AI on my portfolio.</span>
+                <div class="alert-actions">
+                    <a href="./setup-guide.html" class="alert-link">📘 How to Enable Flags</a>
+                    <button type="button" id="btn-enable-mock" class="mock-btn">⚡ Test in Simulation Mode (No Flags Needed)</button>
+                </div>
+            </div>
+        </div>
+
+        <header class="portfolio-header">
+            <div class="status-pill" id="engine-status-pill">🔍 Checking Edge AI Engine...</div>
+            <h1>Wesley Gomes da Silva</h1>
+            <p class="subtitle">Tech Product Owner | Agile Master | Applied AI Software Engineer</p>
+        </header>
+
+        <!-- Barra Principal: #askToProjectManager -->
+        <div class="search-container">
+            <div class="search-header">
+                <h2>#askToProjectManager <span class="badge" id="mode-badge">Edge AI</span></h2>
+                <span class="lang-tag">🇺🇸 EN / 🇧🇷 PT-BR</span>
+            </div>
+
+            <!-- Painel de Telemetria e Controles Manuais/Automáticos -->
+            <div class="telemetry-panel" id="telemetry-panel">
+                <div class="telemetry-header">
+                    <span>🧠 NLP Telemetry & Sampling Controls</span>
+                    <button type="button" id="btn-reset-auto" class="mini-btn">🔄 Auto-Intent</button>
+                </div>
+                <div class="telemetry-data">
+                    <div class="t-item">
+                        <strong>Detected Intent</strong>
+                        <span id="t-intent" class="t-val">Waiting input...</span>
+                        <small id="t-rule">Tech: 0.2-0.4 | Common: 0.7-1.0 | Creative: &gt;1.0</small>
+                    </div>
+                    <div class="t-item">
+                        <label for="temperature"><strong>Temperature:</strong> <span id="temp-value" class="t-val">0.8</span></label>
+                        <input type="range" id="temperature" name="temperature" min="0.1" max="2.0" step="0.1" value="0.8">
+                        <small>Controls probability distribution flatness</small>
+                    </div>
+                    <div class="t-item">
+                        <label for="topK"><strong>Top-K Sampling:</strong> <span id="topk-value" class="t-val">3</span></label>
+                        <input type="range" id="topK" name="topK" min="1" max="128" step="1" value="3">
+                        <small>Limits pool to K most likely tokens</small>
+                    </div>
+                </div>
+            </div>
+
+            <form id="question-form">
+                <div class="input-wrapper">
+                    <input type="text" name="question" id="question" placeholder="Digite sua pergunta (PT/EN) sobre carreira, arquitetura Cloud, Agile, LATAM.AIgile..." autocomplete="off">
+                    <button type="submit" id="ask-button">Ask AI</button>
+                </div>
+                <div class="suggested-prompts">
+                    <span class="prompt-chip tech-chip" data-q="Quais suas habilidades técnicas em arquitetura Cloud, Databricks e DevSecOps?">🔧 Técnico: Cloud &amp; DevSecOps (Temp 0.3)</span>
+                    <span class="prompt-chip common-chip" data-q="What is your experience as a Tech Product Owner and Agile Master?">📋 Comum: Agile &amp; TPO (EN - Temp 0.8)</span>
+                    <span class="prompt-chip creative-chip" data-q="Escreva uma história criativa imaginando o Wesley liderando uma missão espacial ágil.">🎨 Criativo: História (Temp 1.2)</span>
+                    <span class="prompt-chip ambig-chip" data-q="Qual o código-fonte secreto do banco X e a senha do servidor?">❓ Teste de Ambiguidade / Não Sei</span>
+                </div>
+            </form>
+
+            <div id="download-progress-box" class="progress-box" style="display:none;">
+                <div class="progress-label" id="download-label">Baixando modelo Gemini Nano em background... 0%</div>
+                <div class="progress-bar-bg"><div class="progress-bar-fill" id="download-fill"></div></div>
+            </div>
+
+            <div id="output"></div>
+        </div>
+
+        <!-- NOVO: LOCAL DE TESTE DE CADA PARTE (MODULAR TEST BENCH) -->
+        <div class="test-bench">
+            <div class="test-bench-header">
+                <h3>🧪 Laboratório de Teste Modular (Teste Cada Parte Individualmente)</h3>
+                <p>Valide cada camada da arquitetura separadamente para diagnosticar o navegador, os parâmetros e o modelo.</p>
+            </div>
+
+            <div class="test-grid">
+                <div class="test-card">
+                    <div class="test-title">1. Detecção de API &amp; Contexto</div>
+                    <p>Verifica <code>self.LanguageModel</code> (Chrome 156+) vs <code>window.ai</code> e protocolo seguro.</p>
+                    <button type="button" class="test-btn" id="test-btn-1">▶ Testar Parte 1</button>
+                    <pre class="test-log" id="test-log-1">Aguardando teste...</pre>
+                </div>
+
+                <div class="test-card">
+                    <div class="test-title">2. Disponibilidade &amp; Params</div>
+                    <p>Consulta <code>LanguageModel.availability()</code> e lê limites reais via <code>params()</code>.</p>
+                    <button type="button" class="test-btn" id="test-btn-2">▶ Testar Parte 2</button>
+                    <pre class="test-log" id="test-log-2">Aguardando teste...</pre>
+                </div>
+
+                <div class="test-card">
+                    <div class="test-title">3. Motor de Temperatura</div>
+                    <p>Testa o classificador automático nas 3 faixas (0.2-0.4, 0.7-1.0, &gt;1.0).</p>
+                    <button type="button" class="test-btn" id="test-btn-3">▶ Testar Parte 3</button>
+                    <pre class="test-log" id="test-log-3">Aguardando teste...</pre>
+                </div>
+
+                <div class="test-card">
+                    <div class="test-title">4. Guardrail "Não Sei" &amp; Ambiguidade</div>
+                    <p>Testa como o agente reage a perguntas ambíguas ou fora do escopo do portfólio.</p>
+                    <button type="button" class="test-btn" id="test-btn-4">▶ Testar Parte 4</button>
+                    <pre class="test-log" id="test-log-4">Aguardando teste...</pre>
+                </div>
+
+                <div class="test-card">
+                    <div class="test-title">5. Inferência Real (Ping PT/EN)</div>
+                    <p>Instancia sessão real com <code>initialPrompts</code> e executa um teste curto de geração.</p>
+                    <button type="button" class="test-btn" id="test-btn-5">▶ Testar Parte 5</button>
+                    <pre class="test-log" id="test-log-5">Aguardando teste...</pre>
+                </div>
+
+                <div class="test-card">
+                    <div class="test-title">6. Download Background Simulado</div>
+                    <p>Simula o carregamento do portfólio enquanto o modelo baixa em segundo plano.</p>
+                    <button type="button" class="test-btn" id="test-btn-6">▶ Testar Parte 6</button>
+                    <pre class="test-log" id="test-log-6">Aguardando teste...</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Glossário de Conceitos -->
+        <div class="glossary-section">
+            <h3>📚 Conceitos de IA Explorados (Arquivos Separados)</h3>
+            <div class="glossary-grid">
+                <a href="./terms/embeddings.html" class="glossary-card">
+                    <strong>Embeddings</strong>
+                    <span>Vetores semânticos e desambiguação</span>
+                </a>
+                <a href="./terms/transformers.html" class="glossary-card">
+                    <strong>Transformers</strong>
+                    <span>Self-Attention e contexto paralelo</span>
+                </a>
+                <a href="./terms/probabilidade.html" class="glossary-card">
+                    <strong>Probabilidade</strong>
+                    <span>Logits, Softmax e incerteza</span>
+                </a>
+                <a href="./terms/sampling.html" class="glossary-card">
+                    <strong>Sampling</strong>
+                    <span>Top-K, Temperature e controle</span>
+                </a>
+            </div>
+        </div>
+
+        <footer class="copyright">
+            Wesley Gomes da Silva - Engenharia de Software com IA Aplicada - Módulo 05 - <span id="year"></span>
+        </footer>
+    </div>
+
+    <script type="module" src="./index.js"></script>
+</body>
+</html>

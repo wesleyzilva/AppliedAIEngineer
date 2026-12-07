@@ -21,4 +21,36 @@ DEFAULT_GENERATION_OPTIONS: dict[str, Any] = {
     "num_predict": 128,
     "temperature": 0.2,
 }
+RAG_TOPICS: tuple[dict[str, str], ...] = (
+    {
+        "slug": "trading",
+        "label": "Trading, WIN e robôs NTSL/Profit",
+        "description": "Estudos de WIN, regras de trading, automação, NTSL e Profit.",
+    },
+    {
+        "slug": "dental-whatsapp",
+        "label": "Secretaria odontológica, WhatsApp e n8n",
+        "description": "Fluxos de atendimento, WhatsApp, IA e automações n8n para consultório.",
+    },
+    {
+        "slug": "book-menu-transformacao",
+        "label": "Livro Menu de Transformação",
+        "description": "Pesquisa, capítulos, ideias e materiais do livro.",
+    },
+    {
+        "slug": "professional-profile",
+        "label": "Perfil profissional e portfólio",
+        "description": "Experiências, competências, projetos e posicionamento profissional.",
+    },
+    {
+        "slug": "agile-methodology",
+        "label": "Metodologia ágil",
+        "description": "Métodos, práticas, cerimônias, métricas e melhoria contínua.",
+    },
+    {
+        "slug": "technical-product-manager",
+        "label": "Technical Product Manager",
+        "description": "Produto técnico, estratégia, discovery, delivery e liderança.",
+    },
+)
 MANUAL_HTML_PATH = MODULE_ROOT / "manual-ia-local.html"

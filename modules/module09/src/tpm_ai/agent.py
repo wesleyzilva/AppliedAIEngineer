@@ -28,13 +28,20 @@ class LocalAssistant:
         think: bool | str = False,
         conversation_history: list[dict[str, str]] | None = None,
         source_paths: list[str] | None = None,
+        topic: str | None = None,
     ) -> dict:
+        selected_topic = self.index.resolve_topic(topic)
         resolved_sources = (
             self.index.resolve_source_paths(source_paths)
             if source_paths
             else None
         )
-        matches = self.index.search(question, top_k=top_k, source_paths=resolved_sources)
+        matches = self.index.search(
+            question,
+            top_k=top_k,
+            source_paths=resolved_sources,
+            topic=selected_topic,
+        )
         if not matches and self.index.is_empty() and self.index.docs_root.exists():
             self.index.ingest(self.index.docs_root)
             if source_paths:
@@ -43,6 +50,7 @@ class LocalAssistant:
                 question,
                 top_k=top_k,
                 source_paths=resolved_sources,
+                topic=selected_topic,
             )
         if not matches:
             return {
@@ -91,7 +99,16 @@ class LocalAssistant:
         )
         return {
             "answer": answer,
-            "sources": [{"title": match["title"], "path": match["path"], "score": match["score"]} for match in matches],
+            "sources": [
+                {
+                    "title": match["title"],
+                    "path": match["path"],
+                    "topic": match["topic"],
+                    "topic_label": match["topic_label"],
+                    "score": match["score"],
+                }
+                for match in matches
+            ],
         }
 
     def run(
@@ -102,6 +119,7 @@ class LocalAssistant:
         think: bool | str = False,
         conversation_history: list[dict[str, str]] | None = None,
         source_paths: list[str] | None = None,
+        topic: str | None = None,
     ) -> dict:
         return self.ask(
             question,
@@ -110,4 +128,5 @@ class LocalAssistant:
             think=think,
             conversation_history=conversation_history,
             source_paths=source_paths,
+            topic=topic,
         )

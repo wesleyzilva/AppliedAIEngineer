@@ -17,9 +17,11 @@ Ele funciona localmente, inclui comandos copiáveis, milestones e um checklist s
 ## Fase atual: uso local no Windows
 
 Nesta primeira fase, o Ollama é instalado normalmente no Windows e guarda os modelos
-no diretório padrão do usuário. O projeto, os documentos e o índice SQLite ficam em
-`modules/module09`. Não é necessário provisionar executáveis dentro de `portable/` nem
-copiar modelos para o pendrive. A portabilidade será tratada como uma fase posterior.
+no diretório padrão do usuário. O projeto e os documentos ficam em `modules/module09`;
+SQLite continua como backend padrão, e PostgreSQL com pgvector no Docker é uma opção
+local para experimentar um armazenamento vetorial persistente. Não é necessário
+provisionar executáveis dentro de `portable/` nem copiar modelos para o pendrive. A
+portabilidade será tratada como uma fase posterior.
 
 ## Portabilidade (fase futura)
 
@@ -120,7 +122,8 @@ precisa ser implementada neste projeto.
 ## Stack inicial
 
 - Ollama para executar um modelo aberto localmente.
-- SQLite e embeddings para indexar e recuperar documentos.
+- SQLite e embeddings como RAG padrão; PostgreSQL com pgvector pode ser habilitado
+  localmente pelo Docker Compose.
 - Python padrão no runtime; `pytest` para testes.
 - Documentos de exemplo em `data/docs/`; substitua-os ou acrescente seus materiais.
 
@@ -128,6 +131,82 @@ O modelo de chat e o modelo de embeddings podem ser configurados por `TPM_CHAT_M
 e `TPM_EMBED_MODEL`; `TPM_WORKSPACE` e `TPM_OLLAMA_URL` também podem ser usados para
 configuração. Sem Ollama, a busca local continua disponível, mas não há geração real pelo
 LLM: a resposta informa que o serviço está indisponível.
+
+## Banco vetorial PostgreSQL no Docker
+
+O SQLite continua intacto e é usado quando `TPM_DATABASE_URL` não está definido.
+Para experimentar PostgreSQL, o Compose sobe `pgvector/pgvector` com volume persistente,
+expõe a porta somente em `127.0.0.1` e ativa a extensão `vector`. O backend armazena texto,
+metadados e embeddings; consultas vetoriais usam a distância cosseno de pgvector antes do
+re-ranking lexical usado pelo RAG atual. Para esse backend, ingestão e consulta exigem
+embeddings reais do Ollama e falham em vez de aceitar os vetores determinísticos de fallback.
+O `ingest` recria o índice PostgreSQL a partir dos arquivos em `data/docs/`; não migra nem
+apaga o banco SQLite.
+
+Na primeira configuração, crie o arquivo local de credenciais e altere a senha de exemplo:
+
+```powershell
+Set-Location "E:\wesleyzilva\repo\AppliedAIEngineer\modules\module09"
+Copy-Item .env.example .env
+notepad .env
+docker compose up -d
+docker compose ps
+```
+
+O arquivo `.env` é local e ignorado pelo Git; não publique a senha. O `docker compose up`
+baixa a imagem na primeira execução. O volume `module09_postgres_data` mantém o banco
+quando o container para ou é recriado. `docker compose down` para/remove o container sem
+apagar o volume. Para apagar permanentemente os dados do banco, seria necessário remover
+explicitamente o volume; não faça isso como rotina.
+
+Instale o driver opcional uma vez no mesmo ambiente Python usado pelo CLI, carregue a URL
+do `.env` na janela atual do PowerShell e verifique a conexão. O comando abaixo não imprime
+a senha:
+
+```powershell
+python -m pip install -e ".[postgres]"
+$settings = @{}
+Get-Content .env | ForEach-Object {
+    if ($_ -match '^([^#=]+)=(.*)$') { $settings[$matches[1]] = $matches[2] }
+}
+$env:TPM_DATABASE_URL = "postgresql://$($settings.POSTGRES_USER):$($settings.POSTGRES_PASSWORD)@127.0.0.1:$($settings.POSTGRES_PORT)/$($settings.POSTGRES_DB)"
+python -m tpm_ai.cli db status
+docker compose exec rag-db psql -U local_ai -d local_ai -c "SELECT extname, extversion FROM pg_extension WHERE extname = 'vector';"
+```
+
+Enquanto `TPM_DATABASE_URL` estiver definida, os comandos `ingest`, `ask`, `agent`, o chat
+HTML e a lista de documentos usam PostgreSQL. Refaça a ingestão e confira os contadores:
+
+```powershell
+python -m tpm_ai.cli ingest
+python -m tpm_ai.cli db status
+python -m tpm_ai.cli ask "Quais informações estão documentadas?" --top-k 3
+python -m tpm_ai.cli agent "Ajude-me a refinar meu portfólio." --source docs\perfil-profissional.md
+```
+
+Antes de `ingest`, confirme que `Invoke-RestMethod http://localhost:11434/api/tags`
+responde e que `nomic-embed-text` está instalado. O backend PostgreSQL rejeita embeddings
+de fallback quando Ollama está indisponível ou não gera um vetor válido; assim não grava
+vetores sem significado semântico.
+
+Para inspecionar o índice sem imprimir o conteúdo dos documentos:
+
+```powershell
+docker compose exec rag-db psql -U local_ai -d local_ai -c "SELECT path, title, chunk_index, vector_dims(embedding) AS dimensions FROM chunks ORDER BY path, chunk_index;"
+```
+
+Para voltar ao SQLite nessa janela:
+
+```powershell
+Remove-Item Env:TPM_DATABASE_URL
+python -m tpm_ai.cli db status
+```
+
+O status mostra backend, conexão, documentos e trechos indexados. Esta primeira integração
+usa busca vetorial exata; depois podemos medir o volume e latência e decidir se um índice
+aproximado HNSW, filtros de metadados, atualizações incrementais e backup fazem sentido.
+Use somente documentos que você pode armazenar localmente. O container não publica a porta
+para a rede local; ainda assim, escolha uma senha própria e mantenha `.env` fora do Git.
 
 Embora `qwen3.5:4b` também aceite entradas multimodais no Ollama, esta versão do assistente
 envia apenas texto ao endpoint de geração. A leitura de imagens ainda não está implementada.
@@ -272,6 +351,80 @@ editar documentos. O limite de tokens reduz tamanho e geralmente a latência, ma
 truncar respostas longas; ele não substitui a conferência das fontes. O CLI também lida
 com caracteres fora da codificação atual do console Windows.
 
+### Organizar o RAG por assunto e escolher Llama
+
+Os assuntos são separações lógicas por metadados `topic` na mesma base PostgreSQL/pgvector
+(ou SQLite), não um banco/servidor separado por assunto. Ao indexar, o RAG identifica a
+pasta imediatamente abaixo de `data/docs/`; o seletor do chat e `--topic` restringem a
+recuperação antes que os trechos sejam enviados ao modelo.
+
+| Pasta | Conteúdo |
+|---|---|
+| `data/docs/trading/` | Estudos do WIN, diário de hipóteses, regras de risco e materiais sobre robôs NTSL/Profit. |
+| `data/docs/dental-whatsapp/` | Fluxos de secretaria odontológica, mensagens de exemplo sem dados reais de pacientes e desenho futuro de WhatsApp/IA/n8n. |
+| `data/docs/book-menu-transformacao/` | Rascunhos, capítulos e pesquisas do livro *Menu de Transformação*. |
+| `data/docs/professional-profile/` | Portfólio, currículo, projetos e evidências profissionais. |
+| `data/docs/agile-methodology/` | Metodologias, práticas, cerimônias e métricas ágeis. |
+| `data/docs/technical-product-manager/` | Estudos e materiais de Technical Product Manager (TPM). |
+
+As seis pastas já existem em `data/docs/`. Salve nelas arquivos Markdown, texto ou CSV;
+os dois arquivos de perfil que já estavam diretamente em `data/docs/` continuam sendo
+reconhecidos como `professional-profile`. Depois de adicionar ou editar documentos,
+reindexe e veja o catálogo:
+
+```powershell
+python -m tpm_ai.cli ingest
+python -m tpm_ai.cli db topics
+python -m tpm_ai.cli agent "Quais regras de risco documentei para WIN?" --topic trading --top-k 2
+python -m tpm_ai.cli agent "Quais evidências posso usar no meu portfólio?" --topic professional-profile --source docs\perfil-profissional.md
+```
+
+O Ollama não recebe credenciais do PostgreSQL nem consulta o banco diretamente. O
+aplicativo Python faz a busca filtrada, seleciona os trechos relevantes e só então os
+envia junto com a pergunta ao modelo escolhido. Para usar Llama, instale uma tag
+disponível no Ollama e passe essa mesma tag em `--model`; embeddings continuam usando
+`nomic-embed-text`:
+
+```powershell
+$ollama = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"
+& $ollama pull llama3.2
+& $ollama list
+python -m tpm_ai.cli agent "Resuma este material sem inventar fatos." --topic technical-product-manager --model llama3.2
+```
+
+Também é possível digitar a tag instalada no campo **Ollama chat model** do chat HTML.
+O banco atual não executa robôs de trading, não envia mensagens a pacientes e não tem
+integração ativa com WhatsApp/n8n: esses são assuntos de estudo, não automações
+habilitadas. Para uma futura integração de WhatsApp, será necessário desenhar autenticação,
+proteção de dados pessoais e uma forma segura de receber webhooks; não exponha o servidor
+local do chat à internet.
+
+#### Testar a recuperação sem Ollama
+
+Há documentos-semente pequenos nas pastas de trading, atendimento odontológico, livro,
+metodologia ágil e TPM. Eles são exemplos genéricos, não fatos do seu perfil nem conteúdo
+do livro. Os arquivos de perfil existentes contêm o contexto confirmado até agora.
+
+Com Ollama desligado, use SQLite para testar a busca. O SQLite aceita embeddings locais
+de fallback para testes lexicais; o PostgreSQL/pgvector exige o serviço Ollama e embeddings
+reais. Se `TPM_DATABASE_URL` estiver definida nesta janela, remova-a temporariamente para
+usar SQLite:
+
+```powershell
+Remove-Item Env:TPM_DATABASE_URL -ErrorAction SilentlyContinue
+python -m tpm_ai.cli ingest
+python -m tpm_ai.cli db status
+python -m tpm_ai.cli ask "O que é WIN?" --topic trading --top-k 2
+python -m tpm_ai.cli ask "O que significa NTSL no Profit?" --topic trading --top-k 2
+python -m tpm_ai.cli ask "Como responder a um pedido de agendamento?" --topic dental-whatsapp --top-k 2
+```
+
+`ask` mostra os trechos recuperados e as fontes sem pedir uma resposta ao modelo. O chat
+HTML e `agent` precisam do Ollama para gerar respostas; sem o serviço, devem informar que
+nenhuma resposta do modelo foi gerada. Depois que o Ollama voltar, reindexe para criar
+embeddings reais. Para voltar a usar PostgreSQL, configure `TPM_DATABASE_URL`, reinicie o
+servidor web e rode `ingest` com Ollama e `nomic-embed-text` disponíveis.
+
 Se `agent` exceder o tempo limite, tente reduzir o contexto para uma fonte:
 
 ```powershell
@@ -341,6 +494,36 @@ Acesse `http://127.0.0.1:8766/`; o servidor escuta apenas no computador local. A
 instalação editável registra `src/tpm_ai` na `.venv`, então não é preciso configurar
 `PYTHONPATH` em cada terminal.
 
+#### Abrir o frontend no GitHub Pages e processar no próprio computador
+
+GitHub Pages publica somente a interface estática. Cada pessoa precisa instalar e
+executar este projeto, Ollama e o modelo no próprio computador; não existe inferência
+nem acesso aos documentos dos visitantes no servidor do GitHub. Para conectar a página
+que você indicou (`https://wesleyzilva.github.io/AIwebserver`), mantenha o backend local
+ativo com a origem autorizada:
+
+```powershell
+Set-Location "E:\wesleyzilva\repo\AppliedAIEngineer"
+.\.venv\Scripts\Activate.ps1
+Set-Location .\modules\module09
+python -m tpm_ai.cli web --port 8766 --allow-origin "https://wesleyzilva.github.io/AIwebserver"
+```
+
+Confirme que Ollama está ativo e que os modelos estão instalados; depois adicione e
+indexe os documentos locais. O servidor imprimirá um token aleatório temporário. Abra a
+página de GitHub Pages, mantenha `http://127.0.0.1:8766` como API local, cole o token em
+**Temporary token from the local terminal** e selecione **Connect to my computer**.
+O token não é salvo, não deve ser compartilhado nem commitado e deixa de valer quando o
+processo Python é encerrado. Reiniciar o serviço gera outro token.
+
+O caminho `/AIwebserver` não faz parte da origem enviada pelo navegador; a origem permitida
+é `https://wesleyzilva.github.io`. Verifique se as configurações de GitHub Pages realmente
+publicam o manual nesse URL. Use somente uma origem cujo código você confia: enquanto
+digitado, o token autoriza o JavaScript dessa origem a consultar documentos e logs locais.
+Não exponha a porta `8766` na rede local ou na internet. Os prompts e documentos são
+processados pelo computador, mas a interface web confiável recebe as respostas para
+exibi-las.
+
 O Ollama informa várias durações em nanossegundos. Uma estimativa de velocidade de
 geração é `eval_count / (eval_duration / 1_000_000_000)` tokens por segundo. A duração
 de parede inclui a verificação de disponibilidade e a chamada HTTP. O arquivo mantém
@@ -390,7 +573,7 @@ Set-Location "E:\wesleyzilva\repo\AppliedAIEngineer\modules\module09"
 python -m pytest -q
 ```
 
-O resultado esperado é `15 passed`. Estes testes não precisam do Ollama nem dos modelos.
+O resultado esperado é `18 passed`. Estes testes não precisam do Ollama nem dos modelos.
 Se `pytest` não estiver instalado nesse ambiente de desenvolvimento, execute
 `python -m pip install pytest` e rode a suíte novamente.
 

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Setup Chrome Built-in AI</title>
+    <link rel="stylesheet" href="./style.css">
+    <style>
+        body { padding: 40px; max-width: 800px; margin: 0 auto; justify-content: flex-start; align-items: flex-start; }
+        code { background: #1e293b; padding: 2px 6px; border-radius: 4px; color: #facc15; }
+        .step { background: #1e293b; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #334155; width: 100%; }
+        h1 { font-size: 2em; margin-bottom: 20px;}
+    </style>
+</head>
+<body>
+    <h1>How to Enable Built-in Edge AI in Chrome</h1>
+    <p style="margin-bottom: 25px; color: #cbd5e1;">This portfolio uses Google's experimental Prompt API to run a Local LLM (Gemini Nano) directly on your device. This ensures your data never leaves your browser.</p>
+    
+    <div class="step">
+        <h2>Step 1: Enable the API</h2>
+        <br>
+        <p>1. Open a new tab and go to <code>chrome://flags/#prompt-api-for-gemini-nano</code> (or <code>chrome://flags/#prompt-api</code> depending on version).</p>
+        <p>2. Set the dropdown to <strong>Enabled</strong>.</p>
+        <p>3. Search for <strong>Enables optimization guide on device</strong> and set to <strong>Enabled BypassPerfRequirement</strong>.</p>
+        <p>4. Click <strong>Relaunch</strong> at the bottom of the screen.</p>
+    </div>
+
+    <div class="step">
+        <h2>Step 2: Ensure the Model is Downloaded</h2>
+        <br>
+        <p>1. Open a new tab and go to <code>chrome://components/</code>.</p>
+        <p>2. Find <strong>Optimization Guide On Device Model</strong>.</p>
+        <p>3. Click <strong>Check for update</strong> to download the local model weights.</p>
+    </div>
+
+    <p style="text-align:center; margin-top:30px;"><a href="./index.html" style="color: #0ea5e9; text-decoration: none; font-weight: bold;">← Back to Portfolio</a></p>
+</body>
+</html>

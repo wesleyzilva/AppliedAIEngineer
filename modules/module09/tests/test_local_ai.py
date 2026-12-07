@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import sys
 import threading
 from http.server import ThreadingHTTPServer
@@ -47,6 +48,31 @@ def test_embedding_uses_current_ollama_api_response(monkeypatch, tmp_path):
             {"model": "nomic-embed-text", "input": "Local embedding smoke test"},
         )
     ]
+
+
+def test_embedding_can_require_real_ollama_vectors(monkeypatch, tmp_path):
+    log_path = tmp_path / "strict-embedding.jsonl"
+    client = OllamaClient(log_path=log_path)
+    monkeypatch.setattr(client, "is_available", lambda: False)
+
+    with pytest.raises(RuntimeError, match="exige embeddings reais"):
+        client.embed("Vector database smoke test", require_real=True)
+
+    event = json.loads(log_path.read_text(encoding="utf-8"))
+    assert event["status"] == "unavailable"
+
+
+def test_embedding_rejects_invalid_vector_when_real_embedding_is_required(monkeypatch, tmp_path):
+    log_path = tmp_path / "invalid-embedding.jsonl"
+    client = OllamaClient(log_path=log_path)
+    monkeypatch.setattr(client, "is_available", lambda: True)
+    monkeypatch.setattr(client, "_post_json", lambda path, payload: {"embeddings": []})
+
+    with pytest.raises(RuntimeError, match="não retornou um embedding válido"):
+        client.embed("Vector database smoke test", require_real=True)
+
+    event = json.loads(log_path.read_text(encoding="utf-8"))
+    assert event["status"] == "invalid_response"
 
 
 def test_generation_disables_thinking_and_limits_output(monkeypatch, tmp_path):
@@ -127,6 +153,81 @@ def test_rag_search_can_be_limited_to_selected_documents(tmp_path):
     assert {match["path"] for match in matches} == {documents[0]["path"]}
 
 
+def test_rag_topics_keep_subjects_separate_and_support_legacy_profile_files(tmp_path):
+    docs_root = tmp_path / "docs"
+    (docs_root / "trading").mkdir(parents=True)
+    (docs_root / "dental-whatsapp").mkdir()
+    (docs_root / "trading" / "win-rules.md").write_text(
+        "WIN trading strategy and NTSL robot rules.",
+        encoding="utf-8",
+    )
+    (docs_root / "dental-whatsapp" / "workflow.md").write_text(
+        "Dental clinic WhatsApp secretary with n8n automation.",
+        encoding="utf-8",
+    )
+    (docs_root / "perfil-profissional.md").write_text(
+        "Verified professional portfolio facts.",
+        encoding="utf-8",
+    )
+    index = RAGIndex(
+        docs_root=docs_root,
+        db_path=tmp_path / "index.sqlite3",
+        llm=OllamaClient(log_path=tmp_path / "calls.jsonl"),
+    )
+    index.ingest()
+
+    documents = {document["path"]: document for document in index.list_documents()}
+    trading_matches = index.search("whatsapp", topic="trading", top_k=10)
+
+    assert documents["docs\\trading\\win-rules.md"]["topic"] == "trading"
+    assert documents["docs\\dental-whatsapp\\workflow.md"]["topic"] == "dental-whatsapp"
+    assert documents["docs\\perfil-profissional.md"]["topic"] == "professional-profile"
+    assert trading_matches
+    assert {match["topic"] for match in trading_matches} == {"trading"}
+    assert len(index.list_topics()) == 7
+
+
+def test_rag_migrates_existing_sqlite_index_and_tags_profile_sources(tmp_path):
+    db_path = tmp_path / "legacy.sqlite3"
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            """
+            CREATE TABLE chunks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                path TEXT NOT NULL,
+                title TEXT NOT NULL,
+                content TEXT NOT NULL,
+                chunk_index INTEGER NOT NULL,
+                embedding TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        connection.execute(
+            "INSERT INTO chunks(path, title, content, chunk_index, embedding) "
+            "VALUES(?, ?, ?, ?, ?)",
+            (
+                "docs\\perfil-profissional.md",
+                "perfil-profissional",
+                "Profile evidence.",
+                0,
+                "[1.0, 0.0]",
+            ),
+        )
+
+    index = RAGIndex(db_path=db_path, llm=OllamaClient(log_path=tmp_path / "calls.jsonl"))
+
+    assert index.list_documents()[0]["topic"] == "professional-profile"
+    assert index.database_status()["topics"] == 7
+
+
+def test_rag_rejects_unknown_topic_slug(tmp_path):
+    index = RAGIndex(docs_root=tmp_path / "docs", db_path=tmp_path / "index.sqlite3")
+
+    with pytest.raises(ValueError, match="python -m tpm_ai.cli db topics"):
+        index.resolve_topic("not-a-topic")
+
+
 def test_rag_rejects_source_not_in_index(tmp_path):
     index = RAGIndex(docs_root=tmp_path / "docs", db_path=tmp_path / "index.sqlite3")
 
@@ -138,6 +239,28 @@ def test_empty_rag_index_reports_empty(tmp_path):
     index = RAGIndex(docs_root=tmp_path / "docs", db_path=tmp_path / "index.sqlite3")
 
     assert index.is_empty()
+
+
+def test_database_status_reports_sqlite_counts(tmp_path):
+    docs_root = tmp_path / "docs"
+    docs_root.mkdir()
+    (docs_root / "one.md").write_text("First local RAG source.", encoding="utf-8")
+    (docs_root / "two.md").write_text("Second local RAG source.", encoding="utf-8")
+    index = RAGIndex(
+        docs_root=docs_root,
+        db_path=tmp_path / "index.sqlite3",
+        llm=OllamaClient(log_path=tmp_path / "calls.jsonl"),
+    )
+    index.ingest()
+
+    assert index.database_status() == {
+        "backend": "sqlite",
+        "status": "connected",
+        "documents": 2,
+        "chunks": 2,
+        "pgvector": False,
+        "topics": 7,
+    }
 
 
 def test_agent_parser_accepts_model_and_generation_options():
@@ -153,6 +276,8 @@ def test_agent_parser_accepts_model_and_generation_options():
             "docs/perfil-profissional.md",
             "--source",
             "docs/perfil-e-objetivos.md",
+            "--topic",
+            "trading",
             "--options-json",
             '{"temperature": 0.6, "num_ctx": 4096}',
             "--think",
@@ -163,8 +288,24 @@ def test_agent_parser_accepts_model_and_generation_options():
     assert args.model == "qwen3.5:4b"
     assert args.top_k == 2
     assert args.source == ["docs/perfil-profissional.md", "docs/perfil-e-objetivos.md"]
+    assert args.topic == "trading"
     assert args.options_json == {"temperature": 0.6, "num_ctx": 4096}
     assert args.think == "low"
+
+
+def test_web_parser_accepts_allowed_pages_origin():
+    args = cli._build_parser().parse_args(
+        [
+            "web",
+            "--port",
+            "8766",
+            "--allow-origin",
+            "https://wesleyzilva.github.io/AIwebserver",
+        ]
+    )
+
+    assert args.port == 8766
+    assert args.allow_origin == "https://wesleyzilva.github.io/AIwebserver"
 
 
 def test_agent_reads_generation_options_from_environment(monkeypatch, tmp_path):
@@ -172,9 +313,10 @@ def test_agent_reads_generation_options_from_environment(monkeypatch, tmp_path):
         def __init__(self, **kwargs):
             pass
 
-        def run(self, question, top_k, generation_options=None, think=False, source_paths=None):
+        def run(self, question, top_k, generation_options=None, think=False, source_paths=None, topic=None):
             assert generation_options == {"temperature": 0.7, "seed": 12}
             assert source_paths is None
+            assert topic is None
             return {"answer": "ok", "sources": []}
 
     monkeypatch.setattr(cli, "LocalAssistant", CapturingAssistant)
@@ -189,7 +331,7 @@ def test_agent_timeout_prints_guidance_without_traceback(monkeypatch, capsys):
         def __init__(self, **kwargs):
             pass
 
-        def run(self, question, top_k, generation_options=None, think=False, source_paths=None):
+        def run(self, question, top_k, generation_options=None, think=False, source_paths=None, topic=None):
             raise TimeoutError("request timed out")
 
     monkeypatch.setattr(cli, "LocalAssistant", TimeoutAssistant)
@@ -286,13 +428,14 @@ def test_local_web_chat_routes_to_assistant_and_returns_timing(monkeypatch):
         def __init__(self, **kwargs):
             pass
 
-        def run(self, question, top_k, generation_options, think, conversation_history, source_paths):
+        def run(self, question, top_k, generation_options, think, conversation_history, source_paths, topic):
             assert question == "How do I build a portfolio?"
             assert top_k == 2
             assert generation_options == {"temperature": 0.5}
             assert think == "low"
             assert conversation_history == [{"role": "user", "content": "Help me plan."}]
             assert source_paths == ["docs/perfil-profissional.md"]
+            assert topic == "trading"
             return {"answer": "Start with evidence-backed projects.", "sources": []}
 
     monkeypatch.setattr(web, "LocalAssistant", CapturingAssistant)
@@ -307,6 +450,7 @@ def test_local_web_chat_routes_to_assistant_and_returns_timing(monkeypatch):
                 "model": "qwen3.5:4b",
                 "top_k": 2,
                 "sources": ["docs/perfil-profissional.md"],
+                "topic": "trading",
                 "options": {"temperature": 0.5},
                 "think": "low",
             }
@@ -331,6 +475,96 @@ def test_local_web_chat_routes_to_assistant_and_returns_timing(monkeypatch):
     assert result["wall_duration_ms"] >= 0
     assert result["wall_duration_seconds"] == round(result["wall_duration_ms"] / 1000, 3)
     assert result["wall_duration_minutes"] == round(result["wall_duration_ms"] / 60_000, 4)
+
+
+def test_local_web_lists_database_topics(monkeypatch):
+    expected_topics = [
+        {
+            "slug": "trading",
+            "label": "Trading, WIN e robôs NTSL/Profit",
+            "description": "Estudos de WIN.",
+            "documents": 2,
+            "chunks": 4,
+        }
+    ]
+
+    class CapturingIndex:
+        def list_topics(self):
+            return expected_topics
+
+    monkeypatch.setattr(web, "RAGIndex", CapturingIndex)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), web.LocalAIRequestHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with urllib_request.urlopen(
+            f"http://127.0.0.1:{server.server_port}/api/topics",
+            timeout=5,
+        ) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+    assert result == {"topics": expected_topics}
+
+
+def test_allowed_pages_origin_is_normalized_to_browser_origin():
+    assert (
+        web._normalize_allowed_origin("https://wesleyzilva.github.io/AIwebserver")
+        == "https://wesleyzilva.github.io"
+    )
+
+
+def test_local_web_requires_token_and_supports_authorized_pages_cors():
+    allowed_origin = "https://wesleyzilva.github.io"
+    server = ThreadingHTTPServer(("127.0.0.1", 0), web.LocalAIRequestHandler)
+    server.allowed_origin = allowed_origin
+    server.api_token = "test-local-token"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        unauthorized = urllib_request.Request(
+            f"http://127.0.0.1:{server.server_port}/api/health",
+            headers={"Origin": allowed_origin},
+        )
+        with pytest.raises(urllib_request.HTTPError) as error:
+            urllib_request.urlopen(unauthorized, timeout=5)
+        assert error.value.code == 403
+        assert error.value.headers["Access-Control-Allow-Origin"] == allowed_origin
+
+        preflight = urllib_request.Request(
+            f"http://127.0.0.1:{server.server_port}/api/chat",
+            headers={
+                "Origin": allowed_origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "authorization,content-type",
+                "Access-Control-Request-Private-Network": "true",
+            },
+            method="OPTIONS",
+        )
+        with urllib_request.urlopen(preflight, timeout=5) as response:
+            assert response.status == 204
+            assert response.headers["Access-Control-Allow-Origin"] == allowed_origin
+            assert response.headers["Access-Control-Allow-Private-Network"] == "true"
+
+        authorized = urllib_request.Request(
+            f"http://127.0.0.1:{server.server_port}/api/health",
+            headers={
+                "Origin": allowed_origin,
+                "Authorization": "Bearer test-local-token",
+            },
+        )
+        with urllib_request.urlopen(authorized, timeout=5) as response:
+            result = json.loads(response.read().decode("utf-8"))
+            assert response.headers["Access-Control-Allow-Origin"] == allowed_origin
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+    assert result["status"] == "ok"
 
 
 def test_local_web_chat_rejects_non_local_origin():
