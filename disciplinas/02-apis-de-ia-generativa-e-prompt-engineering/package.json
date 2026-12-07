@@ -1,0 +1,36 @@
+{
+  "name": "apis-ia-generativa-prompt-engineering",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Práticas da disciplina APIs de IA Generativa e Prompt Engineering (LangChain + LangGraph + OpenRouter)",
+  "scripts": {
+    "test": "node --test \"src/**/*.test.js\"",
+    "m01:p01": "node src/modulo-01-openrouter/pratica-01-chamada-rest/index.js",
+    "m01:p02": "node src/modulo-01-openrouter/pratica-02-comparando-modelos/index.js",
+    "m02:p01": "node src/modulo-02-langgraph/pratica-01-estado-e-fluxo/index.js",
+    "m02:p02": "node src/modulo-02-langgraph/pratica-02-pipeline-com-fallback/index.js",
+    "m02:p03": "node src/modulo-02-langgraph/pratica-03-web-api/index.js",
+    "m03:p01": "node src/modulo-03-intencao-e-json/pratica-01-classificar-intencao/index.js",
+    "m03:p02": "node src/modulo-03-intencao-e-json/pratica-02-intencao-para-consulta/index.js",
+    "m03:p03": "node src/modulo-03-intencao-e-json/pratica-03-cancelar-consulta/index.js",
+    "m04:p01": "node src/modulo-04-memoria/pratica-01-recomendador-de-filmes/index.js",
+    "m04:p02": "node src/modulo-04-memoria/pratica-02-extrair-preferencias/index.js",
+    "m04:p03": "node src/modulo-04-memoria/pratica-03-memoria-por-thread/index.js",
+    "m04:p04": "node src/modulo-04-memoria/pratica-04-resumir-historico/index.js",
+    "m05:p01": "node src/modulo-05-seguranca/pratica-01-prompt-templates/index.js",
+    "m05:p02": "node src/modulo-05-seguranca/pratica-02-prompt-injection/index.js",
+    "m05:p03": "node src/modulo-05-seguranca/pratica-03-safeguard/index.js",
+    "m06:p01": "node src/modulo-06-graphrag-cypher/pratica-01-pipeline-cypher/index.js",
+    "m07:p01": "node src/modulo-07-multimodal-e-observabilidade/pratica-01-multimodal/index.js",
+    "m07:p02": "node src/modulo-07-multimodal-e-observabilidade/pratica-02-monitoramento/index.js"
+  },
+  "dependencies": {
+    "@langchain/core": "^0.3.0",
+    "@langchain/langgraph": "^0.2.0",
+    "@langchain/openai": "^0.3.0",
+    "dotenv": "^16.4.0",
+    "fastify": "^5.0.0",
+    "zod": "^3.23.0"
+  }
+}
