@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#10172a">
+    <title>Laboratório visual | LangGraph</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #182238;
+        --muted: #65718a;
+        --line: #e2e7f0;
+        --paper: #ffffff;
+        --canvas: #f3f5fa;
+        --navy: #10172a;
+        --blue: #4567e8;
+        --blue-soft: #eef1ff;
+        --green: #17845d;
+        --green-soft: #e8f7f0;
+        --amber: #a45b08;
+        --amber-soft: #fff3df;
+        --shadow: 0 18px 50px rgba(27, 39, 68, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background:
+          radial-gradient(ellipse at 85% 0, rgba(91, 116, 234, 0.09), transparent 30rem),
+          var(--canvas);
+        color: var(--ink);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        line-height: 1.55;
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      .page {
+        width: min(1120px, calc(100% - 36px));
+        margin: 0 auto;
+        padding: 38px 0 54px;
+      }
+
+      .hero {
+        position: relative;
+        overflow: hidden;
+        padding: clamp(26px, 5vw, 48px);
+        border-radius: 24px;
+        background:
+          radial-gradient(circle at 90% 15%, rgba(108, 132, 255, 0.32), transparent 19rem),
+          linear-gradient(125deg, #10172a, #1d2b4b);
+        box-shadow: var(--shadow);
+        color: white;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 14px;
+        color: #bfcaff;
+        font-size: 0.76rem;
+        font-weight: 750;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #64e0ac;
+        box-shadow: 0 0 0 4px rgba(100, 224, 172, 0.12);
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin-top: 0;
+      }
+
+      h1 {
+        max-width: 700px;
+        margin-bottom: 12px;
+        font-size: clamp(2rem, 5vw, 3.2rem);
+        letter-spacing: -0.045em;
+        line-height: 1.08;
+      }
+
+      .hero-copy {
+        max-width: 680px;
+        margin-bottom: 24px;
+        color: #d3daf0;
+        font-size: 1.04rem;
+      }
+
+      .hero-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 9px;
+      }
+
+      .hero-meta span {
+        padding: 6px 11px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.07);
+        color: #edf0ff;
+        font-size: 0.82rem;
+      }
+
+      .section-heading {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 16px;
+        margin: 34px 0 14px;
+      }
+
+      .section-heading h2 {
+        margin-bottom: 2px;
+        font-size: 1.3rem;
+        letter-spacing: -0.025em;
+      }
+
+      .section-heading p {
+        margin-bottom: 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(310px, 0.9fr);
+        gap: 18px;
+        align-items: start;
+      }
+
+      .panel {
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: var(--paper);
+        box-shadow: 0 8px 26px rgba(27, 39, 68, 0.045);
+      }
+
+      .panel-heading {
+        padding: 20px 22px 0;
+      }
+
+      .panel-heading h2 {
+        margin-bottom: 4px;
+        font-size: 1.08rem;
+      }
+
+      .panel-heading p {
+        margin-bottom: 0;
+        color: var(--muted);
+        font-size: 0.88rem;
+      }
+
+      .graph {
+        padding: 22px;
+      }
+
+      .node {
+        position: relative;
+        padding: 14px 16px;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        background: #fff;
+        transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+      }
+
+      .node strong {
+        display: block;
+        font-size: 0.92rem;
+      }
+
+      .node small {
+        display: block;
+        margin-top: 3px;
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+
+      .node.is-done {
+        border-color: #9bd5bb;
+        background: var(--green-soft);
+      }
+
+      .node.is-selected {
+        border-color: #9dabff;
+        background: var(--blue-soft);
+        box-shadow: 0 0 0 3px rgba(69, 103, 232, 0.11);
+      }
+
+      .node.is-fallback.is-selected {
+        border-color: #f0c982;
+        background: var(--amber-soft);
+        box-shadow: 0 0 0 3px rgba(164, 91, 8, 0.1);
+      }
+
+      .node.is-help.is-selected {
+        border-color: #b7a2ed;
+        background: #f3efff;
+        box-shadow: 0 0 0 3px rgba(112, 78, 196, 0.1);
+      }
+
+      .pill-node {
+        width: fit-content;
+        margin: 0 auto;
+        padding: 7px 15px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: #f8f9fc;
+        color: #505d76;
+        font-size: 0.76rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+      }
+
+      .connector {
+        display: flex;
+        height: 34px;
+        align-items: center;
+        justify-content: center;
+        color: #8d98ad;
+        font-size: 1.15rem;
+      }
+
+      .main-node {
+        border-left: 4px solid var(--blue);
+      }
+
+      .branch-label {
+        margin: 2px 0 10px;
+        color: var(--muted);
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.09em;
+        text-align: center;
+        text-transform: uppercase;
+      }
+
+      .branches {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 9px;
+      }
+
+      .branch {
+        min-width: 0;
+      }
+
+      .condition {
+        min-height: 28px;
+        margin-bottom: 7px;
+        color: var(--muted);
+        font-size: 0.71rem;
+        text-align: center;
+      }
+
+      .branch .node {
+        height: 100%;
+        padding: 12px 10px;
+        text-align: center;
+      }
+
+      .branch .node strong {
+        overflow-wrap: anywhere;
+        font-size: 0.82rem;
+      }
+
+      .branch .node small {
+        font-size: 0.73rem;
+      }
+
+      .is-fallback strong {
+        color: var(--amber);
+      }
+
+      .end-node {
+        min-width: 58px;
+      }
+
+      .diagram-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin-top: 17px;
+        padding-top: 14px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.76rem;
+      }
+
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+
+      .legend-swatch {
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        background: #e8ebf2;
+      }
+
+      .legend-swatch.selected {
+        background: #dfe4ff;
+        border: 1px solid #9dabff;
+      }
+
+      .legend-swatch.done {
+        background: #c9efdc;
+        border: 1px solid #9bd5bb;
+      }
+
+      .tester {
+        padding: 20px 22px 22px;
+      }
+
+      .input-label {
+        display: block;
+        margin-bottom: 7px;
+        font-size: 0.84rem;
+        font-weight: 750;
+      }
+
+      .input-row {
+        display: flex;
+        gap: 8px;
+      }
+
+      input {
+        min-width: 0;
+        flex: 1;
+        padding: 11px 12px;
+        border: 1px solid #d5dbea;
+        border-radius: 10px;
+        background: #fff;
+        color: var(--ink);
+        outline: none;
+      }
+
+      input:focus {
+        border-color: var(--blue);
+        box-shadow: 0 0 0 3px rgba(69, 103, 232, 0.13);
+      }
+
+      button {
+        cursor: pointer;
+      }
+
+      .primary-button {
+        padding: 10px 15px;
+        border: 0;
+        border-radius: 10px;
+        background: var(--blue);
+        color: #fff;
+        font-weight: 750;
+        transition: background 150ms ease, transform 150ms ease;
+      }
+
+      .primary-button:hover {
+        transform: translateY(-1px);
+        background: #3555d4;
+      }
+
+      .primary-button:focus-visible,
+      .sample-button:focus-visible,
+      .reset-button:focus-visible {
+        outline: 3px solid rgba(69, 103, 232, 0.32);
+        outline-offset: 2px;
+      }
+
+      .sample-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        margin-top: 11px;
+      }
+
+      .sample-button,
+      .reset-button {
+        padding: 6px 9px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: #f8f9fc;
+        color: #47536b;
+        font-size: 0.75rem;
+      }
+
+      .sample-button:hover,
+      .reset-button:hover {
+        border-color: #bdc8e0;
+        background: #f0f3fa;
+      }
+
+      .result-card {
+        margin-top: 18px;
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #fafbfe;
+      }
+
+      .result-caption {
+        margin-bottom: 4px;
+        color: var(--muted);
+        font-size: 0.71rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .result-output {
+        min-height: 27px;
+        margin-bottom: 0;
+        overflow-wrap: anywhere;
+        font-size: 0.96rem;
+        font-weight: 700;
+        white-space: pre-line;
+      }
+
+      .state-panel {
+        margin-top: 18px;
+        overflow: hidden;
+        border: 1px solid #26314b;
+        border-radius: 12px;
+        background: #121a2d;
+        color: #e4e9f6;
+      }
+
+      .state-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 11px 13px;
+        border-bottom: 1px solid #29334b;
+      }
+
+      .state-header strong {
+        font-size: 0.8rem;
+      }
+
+      .state-header span {
+        color: #9da9c4;
+        font-size: 0.7rem;
+      }
+
+      pre {
+        max-height: 240px;
+        margin: 0;
+        overflow: auto;
+        padding: 13px;
+        color: #c4d2ff;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 0.73rem;
+        line-height: 1.55;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .explanation {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 13px;
+        margin-top: 18px;
+      }
+
+      .concept-card {
+        padding: 17px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.78);
+      }
+
+      .concept-card .number {
+        display: inline-grid;
+        width: 25px;
+        height: 25px;
+        margin-bottom: 9px;
+        place-items: center;
+        border-radius: 8px;
+        background: var(--blue-soft);
+        color: var(--blue);
+        font-size: 0.76rem;
+        font-weight: 800;
+      }
+
+      .concept-card h3 {
+        margin-bottom: 4px;
+        font-size: 0.9rem;
+      }
+
+      .concept-card p {
+        margin-bottom: 0;
+        color: var(--muted);
+        font-size: 0.81rem;
+      }
+
+      .notice {
+        margin-top: 19px;
+        padding: 13px 15px;
+        border: 1px solid #f0dfbd;
+        border-radius: 12px;
+        background: #fffaf0;
+        color: #78531e;
+        font-size: 0.84rem;
+      }
+
+      .notice strong {
+        color: #654214;
+      }
+
+      .footer {
+        margin-top: 19px;
+        color: var(--muted);
+        font-size: 0.78rem;
+        text-align: center;
+      }
+
+      @media (max-width: 800px) {
+        .workspace {
+          grid-template-columns: 1fr;
+        }
+
+        .explanation {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 520px) {
+        .page {
+          width: min(100% - 22px, 1120px);
+          padding-top: 12px;
+        }
+
+        .hero {
+          border-radius: 18px;
+        }
+
+        .branches {
+          grid-template-columns: 1fr;
+          gap: 10px;
+        }
+
+        .branch {
+          display: grid;
+          grid-template-columns: 92px 1fr;
+          gap: 9px;
+          align-items: center;
+        }
+
+        .condition {
+          min-height: unset;
+          margin: 0;
+          text-align: right;
+        }
+
+        .branch .node {
+          text-align: left;
+        }
+
+        .input-row {
+          flex-direction: column;
+        }
+
+        .primary-button {
+          min-height: 42px;
+        }
+
+        .section-heading {
+          align-items: start;
+          flex-direction: column;
+          gap: 4px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="hero">
+        <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> LangGraph.js · laboratório educacional</p>
+        <h1>Roteador Educacional<br>de Comandos de Texto</h1>
+        <p class="hero-copy">
+          Acompanhe como uma mensagem entra no estado, escolhe um caminho e vira uma resposta.
+          Sem modelo de linguagem: o resultado é determinístico e funciona offline.
+        </p>
+        <div class="hero-meta" aria-label="Características do exemplo">
+          <span>4 rotas</span>
+          <span>5 nós de processamento</span>
+          <span>0 chamadas a LLM</span>
+        </div>
+      </header>
+
+      <div class="section-heading">
+        <div>
+          <h2>Veja o caminho da mensagem</h2>
+          <p>Execute um exemplo para destacar os nós percorridos.</p>
+        </div>
+      </div>
+
+      <div class="workspace">
+        <section class="panel" aria-labelledby="graph-title">
+          <div class="panel-heading">
+            <h2 id="graph-title">Mapa do grafo</h2>
+            <p>As setas representam a sequência; a decisão é feita por uma aresta condicional.</p>
+          </div>
+          <div class="graph" aria-label="START para identificarComando, depois um dos quatro nós de processamento, e então END">
+            <div class="pill-node" id="start-node">START</div>
+            <div class="connector" aria-hidden="true">↓</div>
+            <div class="node main-node" id="identify-node">
+              <strong>identificarComando</strong>
+              <small>Lê a última mensagem humana e define <code>command</code>.</small>
+            </div>
+            <div class="connector" aria-hidden="true">↓</div>
+            <p class="branch-label">Roteamento condicional · route(state)</p>
+            <div class="branches">
+              <div class="branch">
+                <div class="condition">command = upper</div>
+                <div class="node" id="upper-node">
+                  <strong>converterParaMaiusculas</strong>
+                  <small>Converte o texto para maiúsculas.</small>
+                </div>
+              </div>
+              <div class="branch">
+                <div class="condition">command = lower</div>
+                <div class="node" id="lower-node">
+                  <strong>converterParaMinusculas</strong>
+                  <small>Converte o texto para minúsculas.</small>
+                </div>
+              </div>
+              <div class="branch">
+                <div class="condition">pedido de ajuda</div>
+                <div class="node is-help" id="help-node">
+                  <strong>apresentarGuiaDoStudio</strong>
+                  <small>Explica como testar e ler o trace.</small>
+                </div>
+              </div>
+              <div class="branch">
+                <div class="condition">qualquer outro valor</div>
+                <div class="node is-fallback" id="fallback-node">
+                  <strong>responderComandoNaoReconhecido</strong>
+                  <small>Orienta sobre os comandos disponíveis.</small>
+                </div>
+              </div>
+            </div>
+            <div class="connector" aria-hidden="true">↓</div>
+            <div class="pill-node end-node" id="end-node">END</div>
+            <div class="diagram-legend" aria-label="Legenda">
+              <span class="legend-item"><span class="legend-swatch selected"></span> Rota escolhida</span>
+              <span class="legend-item"><span class="legend-swatch done"></span> Nó executado</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="tester-title">
+          <div class="panel-heading">
+            <h2 id="tester-title">Experimente uma entrada</h2>
+            <p>As palavras-chave são reconhecidas sem diferenciar maiúsculas de minúsculas.</p>
+          </div>
+          <div class="tester">
+            <form id="command-form">
+              <label class="input-label" for="message-input">Mensagem humana</label>
+              <div class="input-row">
+                <input id="message-input" name="message" autocomplete="off" value="make this UPPER please" required>
+                <button class="primary-button" type="submit">Executar grafo</button>
+              </div>
+            </form>
+
+            <div class="sample-row" aria-label="Exemplos rápidos">
+              <button class="sample-button" type="button" data-example="make this UPPER please">Testar upper</button>
+              <button class="sample-button" type="button" data-example="MAKE THIS LOWER PLEASE">Testar lower</button>
+              <button class="sample-button" type="button" data-example="ajuda">Testar ajuda</button>
+              <button class="sample-button" type="button" data-example="just say hello">Testar fallback</button>
+              <button class="reset-button" type="button" id="reset-button">Limpar estado</button>
+            </div>
+
+            <div class="result-card" aria-live="polite">
+              <p class="result-caption">Resposta do nó</p>
+              <p class="result-output" id="result-output">Execute uma mensagem para ver o resultado.</p>
+            </div>
+
+            <div class="state-panel">
+              <div class="state-header">
+                <strong>Estado compartilhado</strong>
+                <span id="message-count">0 mensagens</span>
+              </div>
+              <pre id="state-output" aria-live="polite">{
+  "messages": [],
+  "command": "unknown",
+  "output": ""
+}</pre>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="explanation" aria-label="Conceitos principais">
+        <article class="concept-card">
+          <span class="number">1</span>
+          <h3>Estado é o quadro compartilhado</h3>
+          <p><code>messages</code> acumula a conversa. <code>command</code> e <code>output</code> recebem o valor atualizado.</p>
+        </article>
+        <article class="concept-card">
+          <span class="number">2</span>
+          <h3>Nós são etapas de trabalho</h3>
+          <p>Cada nó lê o estado e devolve apenas as informações que mudou, como a resposta final.</p>
+        </article>
+        <article class="concept-card">
+          <span class="number">3</span>
+          <h3>A aresta condicional escolhe</h3>
+          <p><code>route</code> lê <code>command</code> e direciona o fluxo a um dos quatro nós de processamento, incluindo o guia do Studio.</p>
+        </article>
+      </section>
+
+      <aside class="notice">
+        <strong>Importante:</strong> este HTML é uma simulação didática local e não chama o servidor LangGraph.
+        Para executar o grafo real e inspecionar seus traces, inicie o projeto e use o LangGraph Studio.
+      </aside>
+
+      <footer class="footer">
+        Exemplo determinístico do projeto langgraph-cli-exemplo · nenhum dado é enviado pela página.
+      </footer>
+    </main>
+
+    <script>
+      const form = document.querySelector("#command-form");
+      const input = document.querySelector("#message-input");
+      const outputView = document.querySelector("#result-output");
+      const stateView = document.querySelector("#state-output");
+      const messageCount = document.querySelector("#message-count");
+      const history = [];
+      let command = "unknown";
+      let output = "";
+
+      const clearNodeStatus = () => {
+        document.querySelectorAll(".node, .pill-node").forEach((node) => {
+          node.classList.remove("is-done", "is-selected");
+        });
+      };
+
+      const renderState = () => {
+        stateView.textContent = JSON.stringify(
+          {
+            messages: history,
+            command,
+            output,
+          },
+          null,
+          2,
+        );
+        messageCount.textContent = `${history.length} ${history.length === 1 ? "mensagem" : "mensagens"}`;
+      };
+
+      // Esta página reproduz localmente a lógica de graph.ts para fins didáticos.
+      const executeGraph = (message) => {
+        if (!message.trim()) {
+          input.focus();
+          return;
+        }
+
+        const normalized = message.toLowerCase();
+        const asksForHelp = [
+          "ajuda",
+          "help",
+          "studio",
+          "langsmith",
+          "tutorial",
+          "como usar",
+          "como testar",
+          "como funciona",
+        ].some((term) => normalized.includes(term));
+
+        // A ajuda tem prioridade para perguntas sobre o Studio e o próprio fluxo.
+        command = asksForHelp
+          ? "help"
+          : normalized.includes("upper")
+            ? "upper"
+            : normalized.includes("lower")
+              ? "lower"
+              : "unknown";
+
+        const selectedNode = {
+          upper: "upper-node",
+          lower: "lower-node",
+          help: "help-node",
+          unknown: "fallback-node",
+        }[command];
+
+        output = command === "upper"
+          ? message.toUpperCase()
+          : command === "lower"
+            ? message.toLowerCase()
+            : command === "help"
+              ? [
+                  "Guia de utilização — Roteador Educacional de Comandos de Texto",
+                  "",
+                  "Como testar:",
+                  "1. No modo Chat do Studio, envie uma mensagem em texto simples.",
+                  "2. Inclua upper para converter sua mensagem em MAIÚSCULAS.",
+                  "3. Inclua lower para converter sua mensagem em minúsculas.",
+                  "4. Digite ajuda, tutorial ou pergunte como usar o Studio para ver este guia.",
+                  "",
+                  "Como acompanhar a execução:",
+                  "• identificarComando lê a mensagem humana mais recente e atualiza command.",
+                  "• A aresta condicional route escolhe um nó de processamento.",
+                  "• O nó escolhido atualiza output e acrescenta uma mensagem do assistente.",
+                  "• END encerra esta execução.",
+                  "",
+                  "No trace, selecione cada nó para inspecionar as mudanças de estado. messages acumula a conversa; command e output mostram os valores desta execução.",
+                  "",
+                  "Este exemplo é determinístico e não chama um modelo de linguagem.",
+                ].join("\n")
+              : "Não reconheci o comando. Tente usar upper, lower ou digite ajuda para conhecer o grafo e o Studio.";
+
+        history.push({ role: "human", content: message });
+        history.push({ role: "assistant", content: output });
+
+        clearNodeStatus();
+        document.querySelector("#start-node").classList.add("is-done");
+        document.querySelector("#identify-node").classList.add("is-done");
+        document.querySelector(`#${selectedNode}`).classList.add("is-selected");
+        document.querySelector("#end-node").classList.add("is-done");
+
+        outputView.textContent = output;
+        renderState();
+      };
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        executeGraph(input.value);
+      });
+
+      document.querySelectorAll("[data-example]").forEach((button) => {
+        button.addEventListener("click", () => {
+          input.value = button.dataset.example;
+          executeGraph(input.value);
+        });
+      });
+
+      document.querySelector("#reset-button").addEventListener("click", () => {
+        history.length = 0;
+        command = "unknown";
+        output = "";
+        clearNodeStatus();
+        outputView.textContent = "Execute uma mensagem para ver o resultado.";
+        renderState();
+        input.focus();
+      });
+    </script>
+  </body>
+</html>
